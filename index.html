@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
-<!-- ジュラみくじ Ver.0.9.36 / GitHub Pages -->
+<!-- ジュラみくじ Ver.0.9.38 / GitHub Pages -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ジュラみくじ ｜ 守矢神社</title>
 <link rel="icon" href="./favicon.ico" type="image/x-icon">
@@ -90,7 +90,8 @@ option{background:#10253b}
 #luck small{font-size:13px;color:var(--gold);letter-spacing:.19em;display:block}
 #luck b{display:block;font-size:clamp(17px,4.8vw,23px)}
 #luck p{font:13px/1.6 sans-serif;margin:2px 0 0;color:#f2e6cc}
-#again{display:flex;gap:22px;align-items:center}
+#again{display:flex;justify-content:center;align-items:center}
+#home{align-self:center}
 #again .primary{min-width:0;font-size:18px;gap:12px;padding:10px 22px}
 #srcNote{font:12px/1.4 sans-serif;color:#d8cbaa;margin:-4px 0 0}
 @keyframes shine{0%{background-position:100% 0;opacity:0}15%{opacity:1}80%{opacity:1}100%{background-position:0 0;opacity:0}}
@@ -380,6 +381,20 @@ option{background:#10253b}
 .festival-stage .festival-crowd{filter:drop-shadow(0 .3cqw .25cqw #6c2d2e70)}
 .festival-stage .festival-note{position:absolute;color:#fff2ad;z-index:5;font:bold 4cqw serif;text-shadow:0 .3cqw #773021;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.festival-stage *{animation:none!important}}
+/* 享受 */
+#keepsake{display:grid;justify-items:center;gap:9px;width:min(92%,480px)}
+#saveResult{
+  display:inline-flex;align-items:baseline;justify-content:center;gap:.22em;
+  padding:10px 24px;min-height:44px;border:1px solid #d9b164;border-radius:50px;
+  font:bold 19px/1.35 var(--mincho);letter-spacing:.12em;color:#ffe7ac;
+  background:linear-gradient(#19384b,#0e2234);box-shadow:inset 0 0 0 3px #0e2234,inset 0 0 0 4px #d9b16436;
+}
+#saveResult small{font:14px/1.4 var(--mincho);letter-spacing:.03em}
+#saveResult:hover{filter:brightness(1.15)}
+#saveResult:disabled{opacity:.65;cursor:wait}
+#saveMessage,#openSavedImage{font:13px/1.6 sans-serif;color:#e6d9bc}
+#saveMessage:empty{display:none}
+#openSavedImage{color:#ffdb91;text-underline-offset:3px}
 </style>
 <div id="world">
 <svg class="wall" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -476,8 +491,14 @@ option{background:#10253b}
     <p></p>
   </section>
 </div>
-<div id="again"><button class="plain" id="home">戻る</button><button class="primary" id="retry">もう一度振る</button></div>
 <div id="srcNote"></div><a id="storyLink" target="_blank" rel="noopener noreferrer" hidden></a>
+<div id="again"><button class="primary" id="retry">もう一度振る</button></div>
+<div id="keepsake">
+  <button id="saveResult" type="button">享受<small>（画像で保存）</small></button>
+  <div id="saveMessage" role="status"></div>
+  <a id="openSavedImage" target="_blank" rel="noopener" hidden>保存用の画像を開く</a>
+</div>
+<button class="plain" id="home" type="button">戻る</button>
 </section>
 <div id="resultShade" aria-hidden="true" hidden></div>
 </div>
@@ -1182,6 +1203,7 @@ function beginResultSpotlight(ticket) {
 }
 let idleGeneration=0;
 async function idle() {
+  resetKeepsake();
   const generation=++idleGeneration;
   clearResultSpotlight();
   round=null;
@@ -2320,6 +2342,7 @@ async function prepareResult(ticket) {
 }
 async function draw() {
   if(!openingReady || (round && !stage.hidden)) return;
+  resetKeepsake();
   clearResultSpotlight();
   const n=previewMode ? Number($('#route').value) : -1;
   const route=n<0?pickScene():n;
@@ -2399,6 +2422,255 @@ async function finish(ticket, skipped=false) {
   if(ticket!==round || stage.hidden) return;
   showCard(ticket);
 }
+// 「享受」用の縦長画像。表示中の結果だけを読み、抽選や演出には触れない。
+function renderKeepsake(ticket,card,asset,createCanvas) {
+  const width=778, scale=1.5;
+  const paper='#fff2cf', gold='#eac17a', cream='#f2e6cc';
+  const serif='"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif';
+  const sans='"Yu Gothic","Hiragino Sans","Noto Sans CJK JP",sans-serif';
+  const heading='bold 26px '+serif, rank='bold 34px '+serif;
+  const titleFont='bold 30px '+serif, bodyFont='23px '+sans;
+  const canvas=createCanvas(1,1);
+  const ctx=canvas.getContext('2d');
+  if(!ctx) throw new Error('canvas');
+  function lines(text,font,limit) {
+    ctx.font=font;
+    const rows=[];
+    let line='';
+    for(const ch of Array.from(text)) {
+      if(line && ctx.measureText(line+ch).width>limit) {
+        // 句読点や閉じ括弧だけが次の行に残らないようにする。
+        let rest='';
+        if(/[、。！？）」』】…ー]/.test(ch) || /[（「『【]$/.test(line)) {
+          const letters=Array.from(line);
+          rest=letters.pop();
+          line=letters.join('');
+        }
+        rows.push(line);
+        line=rest;
+      }
+      line+=ch;
+    }
+    if(line) rows.push(line);
+    return rows;
+  }
+  const cardScale=Math.min(562/card.naturalHeight,636/card.naturalWidth);
+  const cardWidth=Math.round(card.naturalWidth*cardScale);
+  const cardHeight=Math.round(card.naturalHeight*cardScale);
+  const luckTop=118+cardHeight+29;
+  const rows=ticket.luck.map(item=>{
+    const status=lines(item.status,rank,522);
+    const details=lines(item.description,bodyFont,522);
+    return {item,status,details,height:164+42*(status.length-1)+36*(details.length-1)};
+  });
+  const luckHeight=87+rows.reduce((sum,row)=>sum+row.height,0);
+  const poseTop=luckTop+luckHeight+24;
+  const [poseID,title,description]=ticket.blessing;
+  const titles=lines(title,titleFont,630);
+  const notes=lines(description,bodyFont,630);
+  const poseHeight=544+titles.length*42+notes.length*36;
+  const height=poseTop+poseHeight+79;
+  canvas.width=width*scale;
+  canvas.height=Math.ceil(height*scale);
+  ctx.scale(scale,scale);
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+
+  function rule(x,y,end,color) {
+    ctx.strokeStyle=color;
+    ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(end,y); ctx.stroke();
+  }
+  function frame(x,y,w,h,color,lineWidth=1.5) {
+    ctx.strokeStyle=color;
+    ctx.lineWidth=lineWidth;
+    ctx.strokeRect(x,y,w,h);
+  }
+  function label(text,x,y,font,color=paper,align='center',tracking=0) {
+    ctx.font=font;
+    ctx.fillStyle=color;
+    ctx.textBaseline='middle';
+    ctx.textAlign=align;
+    if(!tracking) { ctx.fillText(text,x,y); return; }
+    const chars=Array.from(text);
+    const widths=chars.map(ch=>ctx.measureText(ch).width);
+    const length=widths.reduce((sum,w)=>sum+w,0)+(chars.length-1)*tracking;
+    let left=align==='center'?x-length/2:x;
+    ctx.textAlign='left';
+    chars.forEach((ch,i)=>{ctx.fillText(ch,left,y);left+=widths[i]+tracking;});
+  }
+  function art(img,x,y,w,h,shadow=false) {
+    if(!img?.naturalWidth || !img.naturalHeight) throw new Error('missing image');
+    const k=Math.min(w/img.naturalWidth,h/img.naturalHeight);
+    const iw=img.naturalWidth*k, ih=img.naturalHeight*k;
+    ctx.save();
+    if(shadow) {
+      ctx.shadowColor='#0006'; ctx.shadowOffsetY=7*scale; ctx.shadowBlur=10*scale;
+    }
+    ctx.drawImage(img,x-iw/2,y-ih/2,iw,ih);
+    ctx.restore();
+  }
+  function panel(y,h,caption) {
+    const fill=ctx.createLinearGradient(38,y,740,y+h);
+    fill.addColorStop(0,'#132b3ae0'); fill.addColorStop(1,'#081828ad');
+    ctx.fillStyle=fill; ctx.fillRect(38,y,702,h);
+    frame(38,y,702,h,'#d5b26496');
+    label(caption,389,y+44,heading,gold,'center',1.8);
+    rule(68,y+83,710,'#d5b26466');
+  }
+
+  // 青海波を小さな反復タイルに描き、上下から中央に向けて薄くする。
+  ctx.save();
+  ctx.translate(389,height*.45);
+  ctx.scale(1,height/width);
+  const base=ctx.createRadialGradient(0,0,0,0,0,580);
+  base.addColorStop(0,'#23495b');base.addColorStop(.64,'#0c2137');base.addColorStop(1,'#081624');
+  ctx.fillStyle=base;
+  ctx.fillRect(-390,-width*.45-1,780,width+3);
+  ctx.restore();
+  const tile=createCanvas(204,114);
+  const wave=tile.getContext('2d');
+  wave.scale(3,3);
+  wave.strokeStyle='#b0c8bf';
+  wave.lineWidth=.9;
+  for(const [cx,cy] of [[0,38],[34,57],[68,38],[34,19]]) {
+    for(let r=34;r>=6;r-=7) {
+      wave.beginPath(); wave.arc(cx,cy,r,Math.PI,2*Math.PI); wave.stroke();
+    }
+  }
+  ctx.save();
+  ctx.scale(2/3,2/3);
+  ctx.fillStyle=ctx.createPattern(tile,'repeat');
+  for(let y=0;y<height*1.5;y+=3) {
+    const t=y/(height*1.5);
+    ctx.globalAlpha=.12*Math.max(0,1-t/.38,(t-.6)/.4);
+    ctx.fillRect(0,y,1167,3);
+  }
+  ctx.restore();
+  // 結果画面と同じ放射状の微光。
+  ctx.save();
+  ctx.translate(389,height*.4); ctx.scale(1,height/width);
+  const glow=ctx.createRadialGradient(0,0,0,0,0,430);
+  glow.addColorStop(0,'#e7c6800d'); glow.addColorStop(1,'#e7c68000');
+  ctx.fillStyle=glow;
+  for(let i=0;i<23;i++){
+    const a=(i*16-96)*Math.PI/180;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,430,a,a+8*Math.PI/180);ctx.fill();
+  }
+  ctx.restore();
+  frame(15,15,width-30,height-30,'#dbae6140',2);
+  frame(24,24,width-48,height-48,'#dbae617d',2);
+  for(const sx of [1,-1]) for(const sy of [1,-1]) {
+    ctx.save();ctx.translate(sx>0?24:width-24,sy>0?24:height-24);ctx.scale(sx*1.5,sy*1.5);
+    ctx.strokeStyle='#ca9f5f';ctx.lineWidth=1;
+    ctx.beginPath();
+    for(const path of [[[0,46],[0,0],[46,0]],[[5,38],[5,5],[38,5]],[[13,28],[13,13],[28,13],[28,0]],[[0,28],[28,28],[28,13]]]) {
+      path.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    }
+    ctx.stroke();ctx.fillStyle='#ca9f5f';ctx.fillRect(14,14,8,8);ctx.restore();
+  }
+
+  label('今年の運勢',389,68,'bold 23px '+serif,gold,'center',9);
+  for(const y of [64,74]) {rule(180,y,286,'#ddb368a8');rule(492,y,598,'#ddb368a8');}
+  const cardLeft=(width-cardWidth)/2;
+  ctx.save();ctx.fillStyle='#fff';ctx.shadowColor='#040c1e77';ctx.shadowBlur=35*scale;
+  ctx.shadowOffsetY=14*scale;ctx.fillRect(cardLeft,118,cardWidth,cardHeight);ctx.restore();
+  frame(cardLeft-11,107,cardWidth+22,cardHeight+22,'#e5b866',1.6);
+  ctx.drawImage(card,cardLeft,118,cardWidth,cardHeight);
+
+  panel(luckTop,luckHeight,'本日のジュラ運');
+  let y=luckTop+83;
+  rows.forEach(({item,status,details,height:h},i)=>{
+    art(asset(item.image),115,y+h/2,94,104);
+    label(item.name,185,y+38,'23px '+sans,gold,'left',2);
+    status.forEach((line,j)=>label(line,185,y+77+j*42,rank,paper,'left'));
+    details.forEach((line,j)=>label(line,185,y+128+(status.length-1)*42+j*36,bodyFont,cream,'left'));
+    y+=h;
+    if(i<rows.length-1) rule(68,y,710,'#d5b26433');
+  });
+  panel(poseTop,poseHeight,'本日のトプスのありがたいお姿');
+  const cy=poseTop+295;
+  // 後光だけを別レイヤーでマスクし、背景とお姿を消さない。
+  const halo=createCanvas(630,570);
+  const sun=halo.getContext('2d');
+  sun.scale(scale,scale);
+  const light=sun.createRadialGradient(210,190,0,210,190,213);
+  light.addColorStop(0,'#fff1b23e');light.addColorStop(.42,'#ffdc792b');
+  light.addColorStop(.79,'#e9b95716');light.addColorStop(1,'#e9b95700');
+  sun.fillStyle=light;sun.fillRect(0,0,420,380);
+  sun.fillStyle='#ffe6a530';
+  for(let i=0;i<12;i++) {
+    const a=(i*30+5)*Math.PI/180;
+    sun.beginPath();sun.moveTo(210,190);sun.arc(210,190,290,a,a+Math.PI/12);sun.fill();
+  }
+  sun.globalCompositeOperation='destination-in';
+  for(const [x,y] of [[420,0],[0,380]]) {
+    const mask=sun.createLinearGradient(0,0,x,y);
+    mask.addColorStop(0,'transparent');mask.addColorStop(.2,'black');
+    mask.addColorStop(.8,'black');mask.addColorStop(1,'transparent');
+    sun.fillStyle=mask;sun.fillRect(0,0,420,380);
+  }
+  ctx.save();ctx.globalAlpha=.7;ctx.drawImage(halo,179,cy-190,420,380);ctx.restore();
+  const small=['blessing1037','blessing1288','blessing968','blessing1157'].includes(poseID);
+  art(asset(poseID),389,cy,small?300:380,small?234:286,true);
+  titles.forEach((line,i)=>label(line,389,poseTop+529+i*42,titleFont));
+  notes.forEach((line,i)=>label(line,389,poseTop+581+(titles.length-1)*42+i*36,bodyFont,cream));
+  return canvas;
+}
+
+// 保存ボタンの動作。リンクは同じ結果を表示している間だけ有効にする。
+const saveButton=$('#saveResult');
+const saveMessage=$('#saveMessage');
+const openSavedImage=$('#openSavedImage');
+let savedImageURL=null;
+function resetKeepsake() {
+  if(savedImageURL) URL.revokeObjectURL(savedImageURL);
+  savedImageURL=null;
+  openSavedImage.removeAttribute('href');
+  openSavedImage.hidden=true;
+  saveMessage.textContent='';
+  saveButton.disabled=false;
+}
+function downloadKeepsake(url) {
+  const link=document.createElement('a');
+  link.download='ジュラみくじ-'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z.png';
+  link.href=url;
+  document.body.append(link);
+  try { link.click(); } finally { link.remove(); }
+}
+saveButton.addEventListener('click',async()=>{
+  const ticket=round;
+  if(!ticket?.done || $('#result').hidden || saveButton.disabled) return;
+  saveButton.disabled=true;
+  saveMessage.textContent='画像を作成しています…';
+  try {
+    if(!savedImageURL) {
+      // 札が見本に差し替わった状態では、別の運勢を記録しない。
+      if(!ticket.image?.naturalWidth) throw new Error('missing card');
+      if(document.fonts) await document.fonts.ready;
+      if(ticket!==round) return;
+      const canvas=renderKeepsake(ticket,ticket.image,
+        id=>assetCache.get(String(id))?.image,
+        (w,h)=>{const c=document.createElement('canvas'); c.width=w; c.height=h; return c;});
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      canvas.width=canvas.height=1;
+      if(ticket!==round) return;
+      if(!blob) throw new Error('PNG');
+      savedImageURL=URL.createObjectURL(blob);
+    }
+    openSavedImage.href=savedImageURL;
+    openSavedImage.hidden=false;
+    saveMessage.textContent='保存できない場合は、画像を開いて長押ししてください。';
+    downloadKeepsake(savedImageURL);
+  } catch(error) {
+    if(ticket!==round) return;
+    saveMessage.textContent=savedImageURL ? '画像を開いて保存してください。' :
+      '画像を作成できませんでした。札と素材の読み込みをご確認ください。';
+  } finally {
+    if(ticket===round) saveButton.disabled=false;
+  }
+});
+
 function showCard(ticket) {
   say('');
   const slip=$('#slip'), img=ticket.image;
