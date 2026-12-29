@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
-<!-- ジュラみくじ Ver.0.9.27 / GitHub Pages -->
+<!-- ジュラみくじ Ver.0.9.36 / GitHub Pages -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ジュラみくじ ｜ 守矢神社</title>
 <link rel="icon" href="./favicon.ico" type="image/x-icon">
@@ -37,7 +37,13 @@ h1{font-size:clamp(33px,min(10.5vw,7.2svh),80px);letter-spacing:.09em;margin:6px
 .stick:after{content:"福";position:absolute;top:29%;left:0;width:100%;font:bold 1.98cqw var(--mincho);color:#962d18}
 #caption{position:absolute;top:-2.5%;left:0;right:0;display:flex;justify-content:center;z-index:8;pointer-events:none}
 #caption span{position:relative;font-weight:bold;background:#fff8df;color:#362439;border:2px solid #462924;border-radius:50px;font-size:clamp(15px,3.4cqw,32px);padding:.34em 1.14em;box-shadow:0 .22em #5d3729;animation:pop .25s both}
-#caption span:after{content:'';position:absolute;width:.8em;height:.8em;background:#fff8df;border:solid #462924;border-width:0 2px 2px 0;left:47%;bottom:-.48em;transform:rotate(45deg)}
+/* 台詞の矢印は話者の現在位置から計算する。処理メッセージには矢印を付けない。 */
+#caption .caption-spoken{position:absolute;top:0;width:max-content}
+#caption .caption-tail{
+  position:absolute;width:.8em;height:.8em;background:#fff8df;
+  border:solid #462924;border-width:0 2px 2px 0;bottom:-.48em;
+  transform:translateX(-50%) rotate(45deg);pointer-events:none;
+}
 #fx{pointer-events:none;z-index:4}
 #fx i{position:absolute;left:50%;top:40%;height:1.6cqw;width:.8cqw}
 #controls{z-index:3;display:flex;flex-direction:column;align-items:center;gap:clamp(17px,2.8svh,28px);min-height:115px;margin-top:-.8svh}
@@ -448,6 +454,8 @@ option{background:#10253b}
 <option value="20">その二十一　ジュラシック創世記</option>
 <option value="21">その二十二　トプスの悪夢</option>
 <option value="22">特別演出　ジュラシック大祝祭（試験用）</option>
+<option value="23">その二十四　やはりジュラにゃんは邪悪…</option>
+<option value="24">その二十五　石焼き芋屋さん</option>
 </select></div>
 <button id="loadRetry" class="plain" hidden>画像を再読み込み</button>
 <button id="skip" hidden>演出をとばす　≫</button>
@@ -474,76 +482,9 @@ option{background:#10253b}
 <div id="resultShade" aria-hidden="true" hidden></div>
 </div>
 <script>
-// 65枚の素材を相対パスで配信。札裏のSVGはこのファイル内に保持する。
-const images = {
-  "mameRap": "./assets/jura_001_mameRap.png",
-  "mameRapHappy": "./assets/jura_002_mameRapHappy.png",
-  "mayuCurry": "./assets/jura_003_mayuCurry.png",
-  "mayuNoodles": "./assets/jura_004_mayuNoodles.png",
-  "mayuBee": "./assets/jura_005_mayuBee.png",
-  "mayuSoba": "./assets/jura_006_mayuSoba.png",
-  "raptorScared": "./assets/jura_007_raptorScared.png",
-  "raptorPray": "./assets/jura_008_raptorPray.png",
-  "blessingSelfie": "./assets/jura_009_blessingSelfie.png",
-  "blessingPizza": "./assets/jura_010_blessingPizza.png",
-  "blessingAgile": "./assets/jura_011_blessingAgile.png",
-  "blessingBoard": "./assets/jura_012_blessingBoard.png",
-  "blessingSoccer": "./assets/jura_013_blessingSoccer.png",
-  "blessingKabutops": "./assets/jura_014_blessingKabutops.png",
-  "blessingMuscle": "./assets/jura_015_blessingMuscle.png",
-  "blessingTenhou": "./assets/jura_016_blessingTenhou.png",
-  "blessing968": "./assets/jura_017_blessing968.png",
-  "blessing949": "./assets/jura_018_blessing949.png",
-  "blessing1005": "./assets/jura_019_blessing1005.png",
-  "blessing1037": "./assets/jura_020_blessing1037.png",
-  "blessing1109": "./assets/jura_021_blessing1109.png",
-  "blessing1126": "./assets/jura_022_blessing1126.png",
-  "blessing1136": "./assets/jura_023_blessing1136.png",
-  "blessing1145": "./assets/jura_024_blessing1145.png",
-  "blessing1157": "./assets/jura_025_blessing1157.png",
-  "blessing1170": "./assets/jura_026_blessing1170.png",
-  "blessing1179": "./assets/jura_027_blessing1179.png",
-  "blessing1199": "./assets/jura_028_blessing1199.png",
-  "blessing1202": "./assets/jura_029_blessing1202.png",
-  "blessing1235": "./assets/jura_030_blessing1235.png",
-  "blessing1278": "./assets/jura_031_blessing1278.png",
-  "blessing1288": "./assets/jura_032_blessing1288.png",
-  "blessing1313": "./assets/jura_033_blessing1313.png",
-  "blessing1323": "./assets/jura_034_blessing1323.png",
-  "mame": "./assets/jura_035_mame.png",
-  "mameLean": "./assets/jura_036_mameLean.png",
-  "mameReact": "./assets/jura_037_mameReact.png",
-  "eirin": "./assets/jura_038_eirin.png",
-  "kettle": "./assets/jura_039_kettle.png",
-  "spaceBg": "./assets/jura_040_spaceBg.png",
-  "mayuCry": "./assets/jura_041_mayuCry.png",
-  "mayuHappy": "./assets/jura_042_mayuHappy.png",
-  "358": "./assets/jura_043_358.png",
-  "457": "./assets/jura_044_457.png",
-  "yasai4": "./assets/jura_045_yasai4.png",
-  "659": "./assets/jura_046_659.png",
-  "1058": "./assets/jura_047_1058.png",
-  "1383": "./assets/jura_048_1383.png",
-  "tube": "./assets/jura_049_tube.png",
-  "paper": "./assets/jura_064_paper.png",
-  "shot": "./assets/jura_065_shot.png",
-  "back": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMzcwIj48cGF0aCBmaWxsPSIjZmZmNGQ1IiBzdHJva2U9IiNhNDMzMjgiIHN0cm9rZS13aWR0aD0iMTYiIGQ9Ik02IDZoMTg4djM1OEg2eiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JiMzczMCIgc3Ryb2tlLXdpZHRoPSIzIiBkPSJNMjEgMjFoMTU4djMyOEgyMXoiLz48dGV4dCBmb250LXNpemU9IjYwIiBmaWxsPSIjYTUyOTIxIiBmb250LWZhbWlseT0ic2VyaWYiIHg9IjcwIiB5PSIxMDUiPuS+jzx0c3BhbiB4PSI3MCIgZHk9IjYyIj7nvoU8L3RzcGFuPjx0c3BhbiB4PSI3MCIgZHk9IjYyIj7lvqE8L3RzcGFuPjx0c3BhbiB4PSI3MCIgZHk9IjYyIj7nsaQ8L3RzcGFuPjwvdGV4dD48L3N2Zz4=",
-  "tops": "./assets/jura_050_tops.png",
-  "openArms": "./assets/jura_051_openArms.png",
-  "folded": "./assets/jura_052_folded.png",
-  "shock": "./assets/jura_053_shock.png",
-  "mayu": "./assets/jura_054_mayu.png",
-  "cheer": "./assets/jura_055_cheer.png",
-  "ball": "./assets/jura_056_ball.png",
-  "ride": "./assets/jura_057_ride.png",
-  "nap": "./assets/jura_058_nap.png",
-  "sleep": "./assets/jura_059_sleep.png",
-  "family": "./assets/jura_060_family.png",
-  "point": "./assets/jura_061_point.png",
-  "guitar": "./assets/jura_062_guitar.png",
-  "net": "./assets/jura_063_net.png"
-};
-const assetSizes = {"mameRap":[669,979],"mameRapHappy":[669,979],"mayuCurry":[1332,872],"mayuNoodles":[682,639],"mayuBee":[1000,872],"mayuSoba":[1063,1153],"raptorScared":[1263,1723],"raptorPray":[1100,1500],"blessingSelfie":[480,480],"blessingPizza":[318,480],"blessingAgile":[471,480],"blessingBoard":[480,469],"blessingSoccer":[384,480],"blessingKabutops":[469,480],"blessingMuscle":[320,480],"blessingTenhou":[285,480],"blessing968":[480,343],"blessing949":[466,480],"blessing1005":[297,480],"blessing1037":[480,387],"blessing1109":[399,480],"blessing1126":[323,480],"blessing1136":[480,443],"blessing1145":[283,480],"blessing1157":[480,360],"blessing1170":[285,480],"blessing1179":[393,480],"blessing1199":[371,480],"blessing1202":[467,480],"blessing1235":[319,480],"blessing1278":[294,456],"blessing1288":[480,338],"blessing1313":[480,458],"blessing1323":[399,480],"mame":[569,900],"mameLean":[821,704],"mameReact":[807,715],"eirin":[510,401],"kettle":[559,587],"spaceBg":[900,506],"mayuCry":[900,826],"mayuHappy":[900,748],"358":[1100,1500],"457":[1200,700],"yasai4":[568,444],"659":[900,900],"1058":[1998,862],"1383":[400,458],"tube":[400,500],"tops":[404,680],"openArms":[566,680],"folded":[404,680],"shock":[1000,1500],"mayu":[1000,872],"cheer":[349,461],"ball":[360,401],"ride":[1100,1500],"nap":[400,349],"sleep":[1157,741],"family":[733,1377],"point":[478,680],"guitar":[700,561],"net":[600,592],"paper":[290,530],"shot":[847,856]};
+// 68枚の素材を相対パスで配信。札裏のSVGはこのファイル内に保持する。
+const images = {"mameRap": "./assets/jura_001_mameRap.png", "mameRapHappy": "./assets/jura_002_mameRapHappy.png", "mayuCurry": "./assets/jura_003_mayuCurry.png", "mayuNoodles": "./assets/jura_004_mayuNoodles.png", "mayuBee": "./assets/jura_005_mayuBee.png", "mayuSoba": "./assets/jura_006_mayuSoba.png", "raptorScared": "./assets/jura_007_raptorScared.png", "raptorPray": "./assets/jura_008_raptorPray.png", "blessingSelfie": "./assets/jura_009_blessingSelfie.png", "blessingPizza": "./assets/jura_010_blessingPizza.png", "blessingAgile": "./assets/jura_011_blessingAgile.png", "blessingBoard": "./assets/jura_012_blessingBoard.png", "blessingSoccer": "./assets/jura_013_blessingSoccer.png", "blessingKabutops": "./assets/jura_014_blessingKabutops.png", "blessingMuscle": "./assets/jura_015_blessingMuscle.png", "blessingTenhou": "./assets/jura_016_blessingTenhou.png", "blessing968": "./assets/jura_017_blessing968.png", "blessing949": "./assets/jura_018_blessing949.png", "blessing1005": "./assets/jura_019_blessing1005.png", "blessing1037": "./assets/jura_020_blessing1037.png", "blessing1109": "./assets/jura_021_blessing1109.png", "blessing1126": "./assets/jura_022_blessing1126.png", "blessing1136": "./assets/jura_023_blessing1136.png", "blessing1145": "./assets/jura_024_blessing1145.png", "blessing1157": "./assets/jura_025_blessing1157.png", "blessing1170": "./assets/jura_026_blessing1170.png", "blessing1179": "./assets/jura_027_blessing1179.png", "blessing1199": "./assets/jura_028_blessing1199.png", "blessing1202": "./assets/jura_029_blessing1202.png", "blessing1235": "./assets/jura_030_blessing1235.png", "blessing1278": "./assets/jura_031_blessing1278.png", "blessing1288": "./assets/jura_032_blessing1288.png", "blessing1313": "./assets/jura_033_blessing1313.png", "blessing1323": "./assets/jura_034_blessing1323.png", "mame": "./assets/jura_035_mame.png", "mameLean": "./assets/jura_036_mameLean.png", "mameReact": "./assets/jura_037_mameReact.png", "eirin": "./assets/jura_038_eirin.png", "kettle": "./assets/jura_039_kettle.png", "spaceBg": "./assets/jura_040_spaceBg.png", "mayuCry": "./assets/jura_041_mayuCry.png", "mayuHappy": "./assets/jura_042_mayuHappy.png", "358": "./assets/jura_043_358.png", "457": "./assets/jura_044_457.png", "yasai4": "./assets/jura_045_yasai4.png", "659": "./assets/jura_046_659.png", "1058": "./assets/jura_047_1058.png", "1383": "./assets/jura_048_1383.png", "tube": "./assets/jura_049_tube.png", "paper": "./assets/jura_064_paper.png", "shot": "./assets/jura_065_shot.png", "back": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMzcwIj48cGF0aCBmaWxsPSIjZmZmNGQ1IiBzdHJva2U9IiNhNDMzMjgiIHN0cm9rZS13aWR0aD0iMTYiIGQ9Ik02IDZoMTg4djM1OEg2eiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JiMzczMCIgc3Ryb2tlLXdpZHRoPSIzIiBkPSJNMjEgMjFoMTU4djMyOEgyMXoiLz48dGV4dCBmb250LXNpemU9IjYwIiBmaWxsPSIjYTUyOTIxIiBmb250LWZhbWlseT0ic2VyaWYiIHg9IjcwIiB5PSIxMDUiPuS+jzx0c3BhbiB4PSI3MCIgZHk9IjYyIj7nvoU8L3RzcGFuPjx0c3BhbiB4PSI3MCIgZHk9IjYyIj7lvqE8L3RzcGFuPjx0c3BhbiB4PSI3MCIgZHk9IjYyIj7nsaQ8L3RzcGFuPjwvdGV4dD48L3N2Zz4=", "tops": "./assets/jura_050_tops.png", "openArms": "./assets/jura_051_openArms.png", "folded": "./assets/jura_052_folded.png", "shock": "./assets/jura_053_shock.png", "mayu": "./assets/jura_054_mayu.png", "cheer": "./assets/jura_055_cheer.png", "ball": "./assets/jura_056_ball.png", "ride": "./assets/jura_057_ride.png", "nap": "./assets/jura_058_nap.png", "sleep": "./assets/jura_059_sleep.png", "family": "./assets/jura_060_family.png", "point": "./assets/jura_061_point.png", "guitar": "./assets/jura_062_guitar.png", "net": "./assets/jura_063_net.png", "juranyan": "./assets/jura_066_juranyan.png", "yakiimoCar": "./assets/yakiimo_car.webp", "yakiimo": "./assets/yakiimo.webp"};
+const assetSizes = {"mameRap": [669, 979], "mameRapHappy": [669, 979], "mayuCurry": [1332, 872], "mayuNoodles": [682, 639], "mayuBee": [1000, 872], "mayuSoba": [1063, 1153], "raptorScared": [1263, 1723], "raptorPray": [1100, 1500], "blessingSelfie": [480, 480], "blessingPizza": [318, 480], "blessingAgile": [471, 480], "blessingBoard": [480, 469], "blessingSoccer": [384, 480], "blessingKabutops": [469, 480], "blessingMuscle": [320, 480], "blessingTenhou": [285, 480], "blessing968": [480, 343], "blessing949": [466, 480], "blessing1005": [297, 480], "blessing1037": [480, 387], "blessing1109": [399, 480], "blessing1126": [323, 480], "blessing1136": [480, 443], "blessing1145": [283, 480], "blessing1157": [480, 360], "blessing1170": [285, 480], "blessing1179": [393, 480], "blessing1199": [371, 480], "blessing1202": [467, 480], "blessing1235": [319, 480], "blessing1278": [294, 456], "blessing1288": [480, 338], "blessing1313": [480, 458], "blessing1323": [399, 480], "mame": [569, 900], "mameLean": [821, 704], "mameReact": [807, 715], "eirin": [510, 401], "kettle": [559, 587], "spaceBg": [900, 506], "mayuCry": [900, 826], "mayuHappy": [900, 748], "358": [1100, 1500], "457": [1200, 700], "yasai4": [568, 444], "659": [900, 900], "1058": [1998, 862], "1383": [400, 458], "tube": [400, 500], "tops": [404, 680], "openArms": [566, 680], "folded": [404, 680], "shock": [1000, 1500], "mayu": [1000, 872], "cheer": [349, 461], "ball": [360, 401], "ride": [1100, 1500], "nap": [400, 349], "sleep": [1157, 741], "family": [733, 1377], "point": [478, 680], "guitar": [700, 561], "net": [600, 592], "paper": [290, 530], "shot": [847, 856], "juranyan": [800, 800], "yakiimoCar": [400, 361], "yakiimo": [769, 970]};
 
 // 演出ごとの必要素材。共通の4枚と札の裏面は毎回利用する。
 // 一括読み込み後も、キャッシュの確認と個別の再試行に利用する。
@@ -574,7 +515,9 @@ const sceneAssets = [
   ['openArms','mameLean','mameRapHappy','yasai4','cheer','blessingBoard',
    'blessingSoccer','blessingAgile','mayuBee','blessingPizza','guitar',
    'blessingTenhou','blessingMuscle','blessingKabutops','blessingSelfie',
-   'blessing968','raptorPray']                 // 大祝祭
+   'blessing968','raptorPray','juranyan'],     // 大祝祭
+  ['point','juranyan'],                       // 冤罪
+  ['juranyan','yakiimoCar','yakiimo']          // 石焼き芋
 ];
 const imageTimeout = 15000;
 const assetCache = new Map();
@@ -894,6 +837,26 @@ const dailyLuck = [
     ["夢の中", "目を覚ましても少しだけ気になります。"],
     ["不在", "本日の目撃情報はありません。"],
   ]},
+  {image:"juranyan", name:"邪悪運", outcomes:[
+    ["無実", "何もしていないのに疑われそうです。"],
+    ["疑惑あり", "何かが起こると、真っ先に名前を挙げられます。"],
+    ["邪悪認定", "無実だと分かっても、やはりジュラにゃんは邪悪。"],
+  ]},
+  {image:"juranyan", name:"商売運", outcomes:[
+    ["繁盛", "ジュラにゃんクイーンの売れ行きは上々です。"],
+    ["巡回中", "遠くから石焼き芋を売る声が聞こえてきます。", "yakiimoCar"],
+    ["おみくじ完売", "おみくじはなくなりましたが、焼き芋はまだあります。", "yakiimo"],
+  ]},
+  {image:"juranyan", name:"仙術運", outcomes:[
+    ["成功", "ジュラにゃんはその道のプロまし。"],
+    ["準備中", "仙術を披露する前に、まずお茶にするまし。"],
+    ["神出鬼没", "どこから現れたのか、誰も見ていません。"],
+  ]},
+  {image:"juranyan", name:"不憫運", outcomes:[
+    ["濡れ衣", "身に覚えのないことで謝る羽目になりそうです。"],
+    ["留守中", "帰宅したら、なぜか家にジュラシックが集まっています。"],
+    ["とばっちり", "何もしていないのに、なぜか後片付けを任されます。"],
+  ]},
 ];
 
 // トプスのありがたいお姿：運勢や珍事とは独立して抽選する。
@@ -1007,21 +970,118 @@ function readingTime(words) {
   const count = Array.from(words.replace(/\s/g, '')).length;
   return Math.max(1250, 700 + count * 120);
 }
-function say(words) {
+// 基本の立ち絵は顔の横位置を指定。反転・表情差分・移動後の位置にも対応する。
+// 横長の画像、複数のキャラを含む画像には、呼び出し側から個別の位置を指定できる。
+const captionFaceX = {
+  tops:.55,openArms:.50,folded:.54,point:.54,
+  '358':.66,raptorPray:.62,raptorScared:.64,shock:.65,
+  mameRap:.65,mameRapHappy:.65,ride:.70,'457':.69,
+  mayu:.73,mayuHappy:.70,mayuCry:.70,cheer:.52,mayuCurry:.57,
+  guitar:.51,net:.53,mayuBee:.70,mame:.55,mameReact:.55,
+  mameLean:.65,juranyan:.73,'1058':.80,sleep:.42,
+  blessingBoard:.55,blessingSoccer:.55,blessingAgile:.55,
+  blessingPizza:.53,blessingTenhou:.53,blessingKabutops:.55,
+  blessingMuscle:.55,blessingSelfie:.60
+};
+function captionAt(actor,faceX) { return {actor,faceX}; }
+let captionFrame=0;
+function stopCaptionTracking() {
+  if(captionFrame) cancelAnimationFrame(captionFrame);
+  captionFrame=0;
+}
+function speakerScreenX(speaker) {
+  const actor=speaker.actor || speaker;
+  if(!actor?.isConnected || getComputedStyle(actor).visibility==='hidden') return null;
+  const image=actor.matches('img[data-asset]') ? actor : actor.querySelector('img[data-asset]');
+  const target=image || actor;
+  const rect=target.getBoundingClientRect();
+  if(!rect.width || !rect.height) return null;
+  let face=speaker.faceX ?? captionFaceX[image?.dataset.asset] ?? .5;
+  if(image?.style.transform.includes('scaleX(-1)')) face=1-face;
+  return rect.left + rect.width*face;
+}
+// 配置だけを計算する純粋関数。長い台詞・複数話者・画面端でもはみ出させない。
+function captionLayout(points,left,right,width,margin) {
+  const span=Math.max(1,right-left);
+  const safe=Math.min(margin,span/2);
+  const clamp=(v,lo,hi)=>Math.min(Math.max(v,lo),hi);
+  const targets=points
+    .filter(x=>Number.isFinite(x) && x>=left && x<=right)
+    .map(x=>clamp(x,left+safe,right-safe))
+    .sort((a,b)=>a-b);
+  const minWidth=targets.length>1 ? Math.min(span,targets.at(-1)-targets[0]+safe*2) : 0;
+  const w=Math.min(span,Math.max(width,minWidth));
+  const mid=targets.length ? (targets[0]+targets.at(-1))/2 : (left+right)/2;
+  const x=clamp(mid-w/2,left,right-w);
+  const tails=targets.map(t=>clamp(t-x,Math.min(safe,w/2),Math.max(w-safe,w/2)));
+  return {x,width:w,minWidth,tails};
+}
+function trackCaption(bubble,speakers,tails) {
+  const frame=caption.getBoundingClientRect();
+  const viewport=document.documentElement.clientWidth;
+  const left=Math.max(0,-frame.left)+4;
+  const right=Math.min(frame.width,viewport-frame.left)-4;
+  if(right<=left) return;
+  const margin=Math.max(10,parseFloat(getComputedStyle(bubble).fontSize)*.72);
+  const points=speakers.map(speakerScreenX).filter(x=>x!==null).map(x=>x-frame.left);
+  // 先に複数話者の矢印が収まる幅を確保してから、折り返された実寸で配置する。
+  const bounds=captionLayout(points,left,right,0,margin);
+  const maxWidth=(right-left)+'px', minWidth=bounds.minWidth+'px';
+  if(bubble.style.maxWidth!==maxWidth) bubble.style.maxWidth=maxWidth;
+  if(bubble.style.minWidth!==minWidth) bubble.style.minWidth=minWidth;
+  const layout=captionLayout(points,left,right,bubble.offsetWidth,margin);
+  bubble.style.left=layout.x+'px';
+  // 矢印が重なるほど接近した瞬間は一つにまとめる。
+  const positions=layout.tails.filter((x,i,list)=>i===0 || x-list[i-1]>=margin*.75);
+  tails.forEach((tail,i)=>{
+    tail.hidden=i>=positions.length;
+    if(!tail.hidden) tail.style.left=positions[i]+'px';
+  });
+}
+function say(words,speaker=null) {
+  stopCaptionTracking();
   caption.replaceChildren();
   captionUntil = words ? performance.now() + readingTime(words) : 0;
   if(!words) return;
   const bubble=document.createElement('span');
   bubble.textContent=words;
   caption.append(bubble);
+  // カブトプスの自己紹介だけは、従来どおり中央固定の吹き出しにする。
+  if(speaker==='fixed') {
+    const tail=document.createElement('i');
+    tail.className='caption-tail';
+    tail.setAttribute('aria-hidden','true');
+    tail.style.left='50%';
+    bubble.append(tail);
+    return;
+  }
+  const speakers=(Array.isArray(speaker)?speaker:[speaker]).filter(Boolean);
+  // 地の文・舞台外の声・読込中は中央に表示し、話者を誤認させない。
+  if(!speakers.length) return;
+  bubble.classList.add('caption-spoken');
+  const tails=speakers.map(()=>{
+    const tail=document.createElement('i');
+    tail.className='caption-tail';
+    tail.setAttribute('aria-hidden','true');
+    bubble.append(tail);
+    return tail;
+  });
+  const update=()=>{
+    if(!bubble.isConnected || stage.hidden) { captionFrame=0; return; }
+    trackCaption(bubble,speakers,tails);
+    captionFrame=requestAnimationFrame(update);
+  };
+  update();
 }
 async function holdCaption(pause) {
   const remaining = Math.ceil(captionUntil - performance.now());
   if(remaining > 0) await pause(remaining, true);
 }
-async function speak(words,pause) {
+// レア演出は舞台や登場人物の動きが大きいため、全台詞を従来の中央固定にする。
+const fixedCaptionRoutes = new Set([6,20,21,22]); // 初夢・創世記・竹林・大祝祭
+async function speak(words,pause,speaker=null) {
   await holdCaption(pause);
-  say(words);
+  say(words,fixedCaptionRoutes.has(round?.route) ? 'fixed' : speaker);
 }
 // フラッシュではなく、拡がる光の輪と集中線で見せ場を強調する。
 function spectacle(kind='gold',x=50,y=40) {
@@ -1156,12 +1216,12 @@ function pickScene() {
   if(last!==6 && rare>=0.05 && rare<0.10) return 6;
   // 大祝祭：1%。初夢・創世記・竹林のレア演出は従来の確率を維持する。
   if(last!==22 && rare>=0.10 && rare<0.11) return 22;
-  return choose([0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19].filter(x=>x!==last));
+  return choose([0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,23,24].filter(x=>x!==last));
 }
 
 async function trouble(which,pause) {
   if(which===0) {
-    await speak('抜けないプス……',pause);
+    await speak('抜けないプス……',pause,topchan);
     topsFace('folded');
     pose(tube,['none','rotate(-21deg) translateX(-3cqw)'],350);
     pose(topchan,['none','translateX(3cqw)','translateX(-3cqw)','translateX(1cqw)'],500,{iterations:2});
@@ -1176,11 +1236,11 @@ async function trouble(which,pause) {
     mayuFace('cheer');
     hop(mayu,4);
     await pause(230);
-    await speak('トプがのびたプス。',pause);
+    await speak('トプがのびたプス。',pause,long);
     spectacle('comic',38,45);
     await pause(1510);
   } else if(which===1) {
-    await speak('キュイ？',pause);
+    await speak('キュイ？',pause,rap);
     hop(rap);
     await pause(620);
     rod.style.visibility='hidden';
@@ -1191,31 +1251,31 @@ async function trouble(which,pause) {
       const id=i%3===0?'mameRap':'mameRapHappy';
       const small=character(id,50,60,9.3,x>0,5);
       pose(small,['scale(.12)','translate('+x*.55+'cqw,-8cqw) rotate('+(x>0?23:-23)+'deg)','translate('+x+'cqw,'+(i%3+27)+'cqw)'],670);
-      if(i===2) await speak('キュイキュイキュイ！',pause);
+      if(i===2) await speak('キュイキュイキュイ！',pause,small);
       await pause(113);
     }
     topsFace('openArms');
-    await speak('一匹ずつ出るプス！！',pause);
+    await speak('一匹ずつ出るプス！！',pause,topchan);
     spectacle('gold',50,36);
     burst(50,36);
     hop(topchan,2,2);
     await pause(1510);
   } else if(which===2) {
     topsFace('folded');
-    await speak('ふたりとも、一本ずつプスよ',pause);
+    await speak('ふたりとも、一本ずつプスよ',pause,topchan);
     await pause(1250);
     rod.style.visibility='hidden';
     handOut(73,17);
     handOut(58,-7,230);
     await pause(940);
     mayuFace('cheer');
-    await speak('はに！　キュイ！',pause);
+    await speak('はに！　キュイ！',pause,[mayu,rap]);
     hop(mayu,4);
     hop(rap,3);
     handOut(36,-18,80);
     await pause(940);
     topsFace('tops');
-    await speak('……トプの分もあるプスか？',pause);
+    await speak('……トプの分もあるプスか？',pause,topchan);
     await pause(1360);
     await holdCaption(pause);
     clearScene();
@@ -1229,14 +1289,14 @@ async function trouble(which,pause) {
     // 夕ごはんと聞いて、思わず尻尾を差し出してしまうラプトル。
     swapAsset(rap,'raptorScared');
     rap.style.bottom='11%';
-    await speak('今日の夕ごはんプス！',pause);
+    await speak('今日の夕ごはんプス！',pause,topchan);
     pose(niku,['none','translateX(63cqw)'],920,{easing:'linear'});
     await pause(925);
     rod.style.visibility='hidden';
     const thief=character('back',50,23,5,false,8);
     pose(thief,['translateY(-31cqw)','rotate(20deg)'],240);
     await pause(350);
-    await speak('おみくじ持ってったプス！',pause);
+    await speak('おみくじ持ってったプス！',pause,topchan);
     // 追いかける動作では通常姿勢に戻す。
     swapAsset(rap,358);
     rap.style.bottom='13.8%';
@@ -1252,7 +1312,7 @@ async function trouble(which,pause) {
     await pause(1210);
   } else if(which===4) {
     // 跳び込んだ場所と飛び出す場所を筒の穴にそろえる。
-    await speak('はにっ！',pause);
+    await speak('はにっ！',pause,mayu);
     rod.style.visibility='hidden';
     mayu.remove();
     const ball=character('ball',60,12.8,13,true,5);
@@ -1260,11 +1320,11 @@ async function trouble(which,pause) {
     pose(ball,['none','translate(-5cqw,-28cqw) rotate(-200deg)','translate(-10cqw,-20cqw) rotate(-360deg) scale(.08)'],720);
     await pause(740);
     ball.style.visibility='hidden';
-    await speak('そこはおうちじゃないプス！',pause);
+    await speak('そこはおうちじゃないプス！',pause,topchan);
     topsFace('openArms');
     pose(tube,['none','rotate(-9deg)','rotate(9deg)','none'],350,{iterations:3});
     await pause(1110);
-    await speak('キュイ！？',pause);
+    await speak('キュイ！？',pause,rap);
     ball.style.visibility='visible';
     spectacle('comic',55,30);
     pose(ball,['translate(-10cqw,-20cqw) scale(.1)','translate(2cqw,-32cqw) rotate(310deg)','translate(14cqw,-19cqw) rotate(660deg) scale(.77)'],740);
@@ -1273,17 +1333,17 @@ async function trouble(which,pause) {
     swapAsset(rap,'ride');
     hop(rap,3);
     await pause(280);
-    await speak('はに。',pause);
+    await speak('はに。',pause,captionAt(rap,.7));
     await pause(1100);
   } else if(which===5) {
     rod.style.visibility='hidden';
     const paper=handOut(40,-8);
     await pause(630);
-    await speak('健康運……',pause);
+    await speak('健康運……',pause,topchan);
     topsFace('folded');
     await pause(1120);
     paper.remove();
-    await speak('トプは太ってない',pause);
+    await speak('トプは太ってない',pause,topchan);
     spectacle('comic',26,41);
     pose(topchan,['none','translateX(3cqw) scale(1.07)'],210);
     await pause(570);
@@ -1313,9 +1373,9 @@ async function trouble(which,pause) {
       move(z,[{transform:'translate(0,0) scale(.4)',opacity:0},{opacity:1,offset:.28},{transform:'translate(3cqw,-9cqw) scale(1.12)',opacity:0}],1680,{iterations:Infinity,delay,fill:'both'});
     }
     await pause(620);
-    await speak('……すぅ……',pause);
+    await speak('……すぅ……',pause,captionAt(bed,.42));
     await pause(1520);
-    await speak('……もう食べられないプス……',pause);
+    await speak('……もう食べられないプス……',pause,captionAt(bed,.42));
     await pause(1930);
   } else {
     await extraScene(which,pause);
@@ -1362,27 +1422,27 @@ function musicNote(x,y,word,delay) {
   move(note,[{opacity:0,transform:'translateY(0) scale(.5)'},{opacity:1,offset:.25},{opacity:0,transform:'translate(4cqw,-12cqw) rotate(20deg)'}],1300,{delay,fill:'both'}).onfinish=()=>note.remove();
 }
 
-// その八〜二十二。既存の筒・移動・セリフ・結果表示はそのまま再利用。
+// 追加演出。既存の筒・移動・セリフ・結果表示はそのまま再利用。
 async function extraScene(which,pause) {
   if(which===7) {
     // おみくじが出たくない
     const up='translateY(-100%) scaleY(.9)', down='translateY(-100%) scaleY(0)';
     topsFace('point');
-    await speak('出るプス',pause);
+    await speak('出るプス',pause,topchan);
     await pause(700);
     pose(rod,[up,down],350);
     await pause(550);
     pose(tube,['none','rotate(-9deg)','rotate(9deg)','none'],300,{iterations:2});
     pose(rod,[down,up],550,{delay:450,fill:'both'});
     await pause(1100);
-    await speak('お正月くらい働くプス',pause);
+    await speak('お正月くらい働くプス',pause,topchan);
     spectacle('comic',50,36);
     pose(rod,[up,down],220);
     await pause(1050);
-    await speak('',pause);
+    await speak('',pause,null);
     await pause(650);
     tube.remove();
-    await speak('……',pause);
+    await speak('……',pause,topchan);
     await pause(450);
   } else if(which===8) {
     // まゆマジロ音楽会
@@ -1394,7 +1454,7 @@ async function extraScene(which,pause) {
     actors.prepend(spot);
     const guitarist=character('guitar',50,15,42,false,5);
     move(guitarist,[{opacity:0,transform:'scale(.75)'},{opacity:1,transform:'none'}],380);
-    await speak('はに〜♪',pause);
+    await speak('はに〜♪',pause,guitarist);
     spectacle('gold',50,49);
     topsFace('openArms');
     for(let i=0;i<4;i++) {
@@ -1406,7 +1466,7 @@ async function extraScene(which,pause) {
       await pause(440);
     }
     await pause(500);
-    await speak('ところで何しに来たプス？',pause);
+    await speak('ところで何しに来たプス？',pause,topchan);
     topsFace('tops');
     await pause(1550);
   } else if(which===9) {
@@ -1414,7 +1474,7 @@ async function extraScene(which,pause) {
     tube.style.visibility='hidden';
     rap.remove(); mayu.remove();
     topsFace('point');
-    await speak('厳正に検査するプス',pause);
+    await speak('厳正に検査するプス',pause,topchan);
     const panel=infoPanel('ジュラシックおみくじ検査機構');
     for(const label of ['重量検査','耐久検査','食味検査','ジュラシック純度測定']) {
       infoRow(panel,label,'合格');
@@ -1422,13 +1482,13 @@ async function extraScene(which,pause) {
       await pause(850);
     }
     infoText(panel,'検査員の空腹度：100%');
-    await speak('問題ないプス',pause);
+    await speak('問題ないプス',pause,topchan);
     spectacle('gold',76,42);
     await pause(2800);
   } else if(which===10) {
     // おみくじの養殖。素材集のやかんで水やりする。
     topsFace('point');
-    await speak('こうすると増えるプス',pause);
+    await speak('こうすると増えるプス',pause,topchan);
     const kettle=character('kettle',36,39,11,false,6);
     pose(kettle,['translateY(-3cqw)','rotate(-32deg)','rotate(-32deg)'],620);
     for(let i=0;i<4;i++){
@@ -1441,11 +1501,11 @@ async function extraScene(which,pause) {
       const x=12+(i%8)*10.5,y=13+Math.floor(i/8)*22;
       const sprout=prop('rod',x,y);
       pose(sprout,['scale(.1)','scale(1.1) rotate('+((i%3-1)*12)+'deg)','scale(1) rotate('+((i%3-1)*12)+'deg)'],420);
-      if(i===6) {await speak('増えてきたプス',pause); hop(rap,3);}
+      if(i===6) {await speak('増えてきたプス',pause,topchan); hop(rap,3);}
       await pause(80);
     }
     topsFace('openArms');
-    await speak('どれだったプス？',pause);
+    await speak('どれだったプス？',pause,topchan);
     spectacle('gold',50,49);
     burst(50,48);
     await pause(1600);
@@ -1457,7 +1517,7 @@ async function extraScene(which,pause) {
     mayu.style.left='61%';
     mayu.style.width='14%';
     mayu.style.bottom='16%';
-    await speak('カレーの時間プス',pause);
+    await speak('カレーの時間プス',pause,topchan);
     // 食べている姿を一枚のsozaiで表示し、皿で顔が隠れないようにする。
     swapAsset(mayu,'mayuCurry');
     mayu.firstChild.style.transform='scaleX(-1)';
@@ -1466,11 +1526,11 @@ async function extraScene(which,pause) {
     mayu.style.bottom='13%';
     hop(mayu,2);
     await pause(1150);
-    await speak('はに！',pause);
+    await speak('はに！',pause,mayu);
     hop(mayu,3,2);
     await pause(700);
     mayu.remove();
-    await speak('ソイミートがカロリーを吸収するプス',pause);
+    await speak('ソイミートがカロリーを吸収するプス',pause,topchan);
     const panel=infoPanel('ジュラシック栄養学研究所');
     infoRow(panel,'カレーうどん','完食');
     await pause(850);
@@ -1481,7 +1541,7 @@ async function extraScene(which,pause) {
     infoRow(panel,'ソイミート補正','適用');
     infoText(panel,'実質 0 kcal');
     infoText(panel,'※架空のトプス理論です','foot');
-    await speak('実質カロリーゼロプスね。',pause);
+    await speak('実質カロリーゼロプスね。',pause,topchan);
     spectacle('gold',81,35);
     await pause(3000);
 
@@ -1492,13 +1552,13 @@ async function extraScene(which,pause) {
     const food1=prop('clay green',43,22);
     const food2=prop('clay',52,24);
     const food3=prop('clay gold',49,32);
-    await speak('キュイキューイ！　はにー！　フイ！',pause);
+    await speak('キュイキューイ！　はにー！　フイ！',pause,[rap,mayu,mame]);
     hop(rap,2); hop(mayu,2); hop(mame,2);
     await pause(950);
     topsFace('point');
-    await speak('お、美味そうプスね。',pause);
+    await speak('お、美味そうプスね。',pause,topchan);
     await pause(950);
-    await speak('いただきますプス。',pause);
+    await speak('いただきますプス。',pause,topchan);
     for(const food of [food1,food2,food3]){
       const x=parseFloat(food.style.left);
       pose(food,['none','translate('+(29-x)+'cqw,-19cqw) scale(.2)'],330,{easing:'ease-in'});
@@ -1506,7 +1566,7 @@ async function extraScene(which,pause) {
       food.remove();
     }
     topsFace('tops');
-    await speak('……あれ、結構いけるプスね',pause);
+    await speak('……あれ、結構いけるプスね',pause,topchan);
     await pause(1120);
     swapAsset(rap,'shock');
     hop(rap,3);
@@ -1514,23 +1574,23 @@ async function extraScene(which,pause) {
     mame.style.width='14%';
     mame.style.left='33%';
     mayuFace('mayuCry');
-    await speak('キュイ……　はに……　フイ……',pause);
+    await speak('キュイ……　はに……　フイ……',pause,[rap,mayu,mame]);
     spectacle('comic',50,54);
     await pause(1250);
-    await speak('いやそこでドン引きするのは流石にひどくないプスか？',pause);
+    await speak('いやそこでドン引きするのは流石にひどくないプスか？',pause,topchan);
     await pause(1750);
   } else if(which===13) {
     // まゆマジロのお手伝い
     rod.style.visibility='hidden';
-    await speak('はに！',pause);
+    await speak('はに！',pause,mayu);
     pose(mayu,['none','translateX(-6cqw)','translateX(-5cqw) rotate(-7deg)','translateX(-6cqw)'],550);
     await pause(570);
     pose(tube,['none','rotate(-3deg)','none'],320);
     await pause(560);
     mayuFace('mayuCry');
-    await speak('はに……',pause);
+    await speak('はに……',pause,mayu);
     await pause(630);
-    await speak('キュイ！',pause);
+    await speak('キュイ！',pause,rap);
     pose(rap,['none','translateX(-14cqw)','translateX(-14cqw) rotate(-5deg)'],550);
     await pause(580);
     pose(tube,['none','rotate(-12deg)','rotate(12deg)','none'],300,{iterations:4});
@@ -1541,10 +1601,10 @@ async function extraScene(which,pause) {
     burst(50,28);
     spectacle('gold',50,28);
     mayuFace('mayuHappy');
-    await speak('はに！　キュイ！',pause);
+    await speak('はに！　キュイ！',pause,[mayu,rap]);
     await pause(900);
     topsFace('point');
-    await speak('トプが教えたプス',pause);
+    await speak('トプが教えたプス',pause,topchan);
     await pause(1450);
   } else if(which===14) {
     // 緊急ジュラシック速報
@@ -1554,14 +1614,14 @@ async function extraScene(which,pause) {
     news.className='episode-news';
     news.innerHTML='<div class="episode-news-head"><span>JURASSIC TV</span><span class="episode-news-live">● LIVE</span></div><div class="episode-news-topic">おみくじ、<br>出る</div><div class="episode-news-sub">専門家による詳しい分析が待たれます。</div><div class="episode-news-ticker">速報　おみくじ筒からおみくじが出たとの情報</div>';
     actors.append(news);
-    const anchor=character('tops',72,17,23,false,4);
+    const anchor=character('tops',72,17,23,true,4);
     move(news,[{opacity:0},{opacity:1}],200);
     spectacle('comic',86,22);
     // 速報見出し・解説・テロップを読む時間を確保する。
     await pause(3500, true);
     news.querySelector('.episode-news-sub').textContent='現場のトプス解説員にお聞きします。';
     await pause(readingTime(news.querySelector('.episode-news-sub').textContent), true);
-    await speak('これはおみくじプスね',pause);
+    await speak('これはおみくじプスね',pause,anchor);
     hop(anchor,1.2);
     await pause(1700);
     news.querySelector('.episode-news-ticker').textContent='速報　おみくじであることが判明';
@@ -1570,23 +1630,23 @@ async function extraScene(which,pause) {
     // 野生のおみくじ
     rod.style.visibility='hidden';
     const wild=prop('legs',48,25);
-    await speak('……？',pause);
+    await speak('……？',pause,topchan);
     pose(wild,['translateY(-12cqw) scale(.6)','translateY(0) scale(1)'],430);
     await pause(470);
-    await speak('キュイ！',pause);
+    await speak('キュイ！',pause,rap);
     pose(wild,['none','translateX(55cqw)'],1000,{easing:'linear'});
     pose(rap,['none','translate(-10cqw,-3cqw)','translate(48cqw,0)'],1080,{easing:'linear'});
     await pause(500);
     mayu.remove();
     const hunter=character('net',-15,13,23,false,6);
-    await speak('はに！',pause);
+    await speak('はに！',pause,hunter);
     pose(hunter,['none','translateX(118cqw)'],1400,{easing:'linear'});
     await pause(1450);
     wild.remove(); rap.remove(); hunter.remove();
     topsFace('point');
     const catchRod=prop('rod',44,19);
     pose(catchRod,['translateX(60cqw) rotate(40deg)','rotate(-12deg)'],440);
-    await speak('新鮮なのが捕れたプス',pause);
+    await speak('新鮮なのが捕れたプス',pause,topchan);
     spectacle('gold',47,52);
     burst(47,52);
     await pause(1450);
@@ -1597,11 +1657,11 @@ async function extraScene(which,pause) {
     const earth=prop('earth',31.5,7.5);
     const lost=prop('rod',49,26);
     pose(lost,['none','translateY(8cqw) scale(.5)'],450);
-    await speak('キュイ！？　はに！？',pause);
+    await speak('キュイ！？　はに！？',pause,[rap,mayu]);
     await pause(460);
     lost.remove();
     topsFace('openArms');
-    await speak('ならボーリング使うといいプス',pause);
+    await speak('ならボーリング使うといいプス',pause,topchan);
     await pause(950);
     const ball=prop('bowlball',17,23);
     const pin=prop('pin',32,22);
@@ -1610,7 +1670,7 @@ async function extraScene(which,pause) {
     actors.append(digging);
     digging.append(topchan,ball,pin);
     await pause(800);
-    await speak('プースプスプスプスプス！',pause);
+    await speak('プースプスプスプスプス！',pause,topchan);
     spectacle('comic',50,68);
     // 小道具ごと穴へ。土煙は共通のアニメーション関数で飛ばす。
     pose(topchan,['none','translateX(20cqw)','translate(24cqw,27cqw)'],1350);
@@ -1622,7 +1682,7 @@ async function extraScene(which,pause) {
       await pause(115);
     }
     topchan.remove(); ball.remove(); pin.remove();
-    await speak('なんか出たプスー',pause);
+    await speak('なんか出たプスー',pause,null);
     hop(rap,2); hop(mayu,2);
     const found=prop('rod',49,18);
     pose(found,['translateY(8cqw) scale(.6)','translateY(-13cqw) rotate(18deg)'],650);
@@ -1661,16 +1721,16 @@ async function extraScene(which,pause) {
         pose(el,points,duration,{iterations:Infinity,easing:'linear'});
       });
     }
-    await speak('……何かがおかしいプス',pause);
+    await speak('……何かがおかしいプス',pause,center);
     revolve(2700);
     await pause(1550);
     meter.textContent='重力異常：測定不能';
     spectacle('cosmic',50,40);
     pose(center,['none','scale(1.18)'],600);
     revolve(1050);
-    await speak('キュイ！？　はに！？',pause);
+    await speak('キュイ！？　はに！？',pause,[orbiters[1],orbiters[2]]);
     await pause(1200);
-    await speak('トプは太ってない',pause);
+    await speak('トプは太ってない',pause,center);
     await pause(1450);
     move(space,[{opacity:1},{opacity:0}],300);
     await pause(300);
@@ -1680,7 +1740,7 @@ async function extraScene(which,pause) {
     tube.style.visibility='hidden';
     mayu.remove();
     swapAsset(rap,'ride');
-    await speak('今日は芝刈りするプス',pause);
+    await speak('今日は芝刈りするプス',pause,topchan);
     // レース用の仮の芝刈り機を組み立てる。
     function racer(parent,x,y,name,asset) {
       const el=document.createElement('div');
@@ -1704,7 +1764,7 @@ async function extraScene(which,pause) {
     racer(actors,43,47,'芝刈り機',null).querySelector('.episode-rival').remove();
     await pause(850);
     swapAsset(rap,457);
-    await speak('はにーーー！！',pause);
+    await speak('はにーーー！！',pause,null);
     await pause(650);
     await holdCaption(pause);
     clearScene();
@@ -1716,11 +1776,11 @@ async function extraScene(which,pause) {
     const rival=racer(race,12,59,'まめトプ','mameLean');
     pose(lead,['none','translate(3cqw,-.6cqw)','translate(-1cqw,.6cqw)','none'],420,{iterations:Infinity});
     pose(rival,['none','translate(8cqw,-1cqw)','translate(13cqw,0)','translate(8cqw,1cqw)'],1250,{iterations:Infinity});
-    await speak('まゆマジロ―！　どこ行くんプスー！',pause);
+    await speak('まゆマジロ―！　どこ行くんプスー！',pause,null);
     await pause(1200);
-    await speak('どのくらいの腕か試してみるフイ',pause);
+    await speak('どのくらいの腕か試してみるフイ',pause,rival);
     await pause(1200);
-    await speak('はに……！',pause);
+    await speak('はに……！',pause,lead);
     race.querySelector('.episode-race-hud span:last-child').textContent='FINAL CORNER';
     await pause(1150);
     lead.getAnimations().forEach(a=>a.cancel());
@@ -1732,12 +1792,12 @@ async function extraScene(which,pause) {
     race.append(impact);
     spectacle('comic',50,52);
     burst(50,52);
-    await speak('……',pause);
+    await speak('……',pause,null);
     await pause(1100);
     await holdCaption(pause);
     clearScene();
-    character('cheer',50,13,23,false,4);
-    await speak('はに！',pause);
+    const recoveredMayu=character('cheer',50,13,23,false,4);
+    await speak('はに！',pause,recoveredMayu);
     await pause(750);
   } else if(which===19) {
     // おみくじ製造工場。共通の移動処理とキャラクター画像を流用。
@@ -1761,7 +1821,7 @@ async function extraScene(which,pause) {
     const inspector=character('mayu',78,35,12,true,5); factory.append(inspector);
     const boss=character('point',46,36,16,false,5); factory.append(boss);
     const ticket=document.createElement('div'); ticket.className='episode-factory-ticket'; ticket.textContent='紙'; factory.append(ticket);
-    await speak('生産開始プス',pause);
+    await speak('生産開始プス',pause,boss);
     for(let i=0;i<stations.length;i++){
       const target=stations[i];
       pose(ticket,['translateX('+([0,12,41][i])+'cqw)','translateX('+([12,41,70][i])+'cqw)'],620,{easing:'linear'});
@@ -1770,7 +1830,7 @@ async function extraScene(which,pause) {
       pose(target.press,['none','translateY(4cqw)','none'],470);
       hop([worker,boss,inspector][i],1.6);
       if(i===1) ticket.textContent='福';
-      if(i===2) await speak('はに！',pause);
+      if(i===2) await speak('はに！',pause,inspector);
       await pause(800);
       target.status.textContent='OK';
       target.node.classList.remove('active');
@@ -1778,7 +1838,7 @@ async function extraScene(which,pause) {
     }
     factory.querySelector('.episode-factory-head b').textContent='● 完成';
     factory.querySelector('.episode-factory-foot').textContent='品質保証済　出荷準備完了';
-    await speak('今年も安心の国内生産プス',pause);
+    await speak('今年も安心の国内生産プス',pause,boss);
     spectacle('gold',50,48);
     burst(50,48);
     await pause(2700);
@@ -1828,12 +1888,18 @@ async function extraScene(which,pause) {
     clearScene();
     const first=character('tops',50,14,32,false,4);
     move(first,[{opacity:0,transform:'translateY(4cqw) scale(.85)'},{opacity:1,transform:'none'}],720);
-    await speak('……',pause);
+    await speak('……',pause,first);
     await pause(1450);
     const firstRod=prop('rod',69,26);
     pose(firstRod,['scaleY(0)','scaleY(1)'],450);
-    await speak('出たプス',pause);
+    await speak('出たプス',pause,first);
     await pause(1600);
+
+  } else if(which===24) {
+    await juranyanYakiimo(pause);
+
+  } else if(which===23) {
+    await juranyanAccusation(pause);
 
   } else if(which===22) {
     await grandFestival(pause);
@@ -1856,7 +1922,7 @@ async function extraScene(which,pause) {
     ground.className='episode-dream-ground';
     dream.append(ground);
     const worried=character('point',23,11,28,false,5);
-    await speak('はにー！　はにー！',pause);
+    await speak('はにー！　はにー！',pause,null);
     await pause(700);
     for(const x of [46,66]){
       const buried=document.createElement('div');
@@ -1866,7 +1932,7 @@ async function extraScene(which,pause) {
       // 右側に顔がある基本sozaiを切り抜き、地面から覗かせる。
       im.style.width='155%'; im.style.right='0'; im.style.bottom='-6cqw';
       buried.append(im); dream.append(buried);
-      await speak('まゆマジロー！',pause);
+      await speak('まゆマジロー！',pause,worried);
       pose(worried,['none','translateX(6cqw) rotate(7deg)','translateX(9cqw) rotate(-5deg)'],570);
       await pause(650);
       for(let i=0;i<5;i++){
@@ -1880,12 +1946,12 @@ async function extraScene(which,pause) {
       shoot.style.left=(x+6)+'%';
       dream.append(shoot);
       pose(shoot,['translateY(5cqw) scale(.6)','translateY(-3cqw) rotate(-8deg)'],420);
-      await speak('……筍プス！？',pause);
+      await speak('……筍プス！？',pause,worried);
       await pause(750);
-      await speak('はにー！　はにー！',pause);
+      await speak('はにー！　はにー！',pause,null);
       await pause(420);
     }
-    await speak('まゆマジローっ！',pause);
+    await speak('まゆマジローっ！',pause,worried);
     await pause(650);
     // 素材集のアノマロえーりんが、地主として巨大な姿で降臨。
     const landlord=assetImage('eirin','巨大なアノマロえーりん');
@@ -1893,7 +1959,7 @@ async function extraScene(which,pause) {
     dream.append(landlord);
     pose(landlord,['translateY(-35cqw) scale(.7)','translateY(0) scale(1)'],1100);
     spectacle('cosmic',50,35);
-    await speak('……地主プス。',pause);
+    await speak('……地主プス。',pause,worried);
     await pause(1200);
     const beam=document.createElement('div');
     beam.className='episode-beam';
@@ -1906,13 +1972,111 @@ async function extraScene(which,pause) {
     dawn.className='episode-dawn'; actors.append(dawn);
     const sleepers=character('sleep',50,11,66,false,4);
     move(sleepers,[{opacity:0},{opacity:1}],550);
-    await speak('ああ、まゆマジロ、ここにいたんプスな…。',pause);
+    await speak('ああ、まゆマジロ、ここにいたんプスな…。',pause,captionAt(sleepers,.42));
     await pause(2200);
   }
   // 大祝祭だけは全員集合した舞台のまま、特別な開封へつなぐ。
   await holdCaption(pause);
   if(which!==22) clearScene();
 }
+// 第25演出：ジュラにゃんの石焼き芋屋さん。
+// 配る札は演出用の裏面。抽選済みの結果には触れない。
+async function juranyanYakiimo(pause) {
+  await holdCaption(pause);
+  clearScene();
+  const car=character('yakiimoCar',29,14,40,false,2);
+  pose(car,['translateX(100cqw)','translateX(0)'],1250);
+  await pause(1300,true);
+  const nyan=character('juranyan',56,8.7,48,true,4);
+  const potato=character('yakiimo',54,24,11,false,5);
+  for(const actor of [nyan,potato]) {
+    move(actor,[{opacity:0,transform:'translateY(5cqw)'},{opacity:1,transform:'none'}],450);
+  }
+  await pause(480,true);
+  await speak('おいしい石焼き芋でまし～！',pause,nyan);
+  await holdCaption(pause);
+  const customers=[
+    character('tops',15,13,23.5,false,6),
+    character('358',78,12,18.5,true,6),
+    character('mayu',91,13,17,true,6)
+  ];
+  customers.forEach((actor,i)=>pose(actor,[`translateX(${i===0?-35:35}cqw)`,'none'],650,{delay:i*120,fill:'both'}));
+  await pause(950,true);
+  await speak('お買い上げの方にはおみくじをサービスするまし！',pause,nyan);
+  await holdCaption(pause);
+  const tickets=[19,77,89].map((x,i)=>{
+    const ticket=character('back',x,25,5,false,7);
+    pose(ticket,[`translate(${56-x}cqw,-8cqw) scale(.2)`,'none'],550,{delay:i*100,fill:'both'});
+    return ticket;
+  });
+  await pause(850,true);
+  customers.forEach((actor,i)=>{
+    const exit=`translateX(${i===0?-40:40}cqw)`;
+    pose(actor,['none',exit],850);
+    pose(tickets[i],['none',exit],850);
+  });
+  await pause(900,true);
+  customers.concat(tickets).forEach(actor=>actor.remove());
+  await speak('焼き芋も買えましーーーーっ！！',pause,nyan);
+  spectacle('comic',56,39);
+  hop(nyan,3,2);
+  hop(potato,3,2);
+  await pause(950);
+  await holdCaption(pause);
+}
+
+// 第24演出：無実のジュラにゃん。
+// 札は最初から抽選済み。ここで飛び出す札は演出用の裏面だけを使用する。
+async function juranyanAccusation(pause) {
+  rod.style.visibility='hidden';
+  topsFace('point');
+  await speak('……おみくじが出ないプス。',pause,topchan);
+  pose(tube,['none','rotate(-9deg)','rotate(9deg)','none'],380,{iterations:2});
+  await pause(950);
+  await holdCaption(pause);
+
+  // 筒の異変から、4匹が向き合う場面へ。
+  clearScene();
+  const tops=character('tops',18,13,23.5,false,3);
+  const raptor=character('358',35.5,12,18.5,false,4);
+  // ジュラにゃんはトプスより背が高い。透明な足元の余白も補正する。
+  const nyan=character('juranyan',62.5,8.7,48,true,4);
+  const mayumajiro=character('mayu',85.5,13,21,true,5);
+  move(nyan,[{opacity:0,transform:'translateY(6cqw)'},{opacity:1,transform:'none'}],420);
+  await pause(450,true);
+  await speak('……ジュラにゃん？',pause,tops);
+  hop(raptor,1.8);
+  await pause(500);
+
+  await speak('ジュラにゃんは何もしてないまし！',pause,nyan);
+  pose(nyan,['none','rotate(-5deg)','rotate(4deg)','none'],400,{iterations:2});
+  await pause(800);
+  await holdCaption(pause);
+
+  // まゆマジロの背後から、なくなったはずの札がせり上がる。
+  const found=character('back',88.5,13,6.8,false,3);
+  move(found,[{opacity:0,transform:'translateY(1cqw) rotate(-8deg)'},{opacity:1,offset:.35},{opacity:1,transform:'translateY(-15cqw) rotate(10deg)'}],650);
+  await pause(680,true);
+  spectacle('soft',88.5,45);
+  await speak('はに？',pause,mayumajiro);
+  hop(mayumajiro,2.5);
+  await pause(450);
+
+  // 物証が現れても、なぜか疑いは晴れない。
+  await speak('やはりジュラにゃんは邪悪プス',pause,tops);
+  tops.style.width='27%';
+  tops.style.left='4.5%';
+  swapAsset(tops,'point');
+  pose(tops,['none','rotate(6deg)','none'],390);
+  await pause(650);
+
+  await speak('なんでまし！？',pause,nyan);
+  spectacle('comic',62,39);
+  hop(nyan,4,2);
+  await pause(950);
+  await holdCaption(pause);
+}
+
 // 第23演出：背景、小道具、行進・花火を独立させ、既存のsozaiと共通演出部品で構成。
 function festivalDecoration(parent,className,text='') {
   const el=document.createElement('div');
@@ -1991,7 +2155,7 @@ function festivalNote(festival,x,y,delay) {
 }
 async function grandFestival(pause) {
   // 普通の演出から始まる。最初から特別演出だと分からないようにする。
-  await speak('……なんだかめでたいプス。',pause);
+  await speak('……なんだかめでたいプス。',pause,topchan);
   topsFace('openArms');
   hop(rap,3,2);
   hop(mayu,3,2);
@@ -2032,7 +2196,7 @@ async function grandFestival(pause) {
 
   // 第1隊：いつもの三匹が祝祭を開幕する。
   let group=festivalArrival(festival,[[358,21,14,19,false],['openArms',50,13,29,false],['cheer',80,13,17,true]]);
-  await speak('キュイー！　はにー！',pause);
+  await speak('キュイー！　はにー！',pause,[group[0],group[2]]);
   await pause(1580,true);
   festivalDance(group);
   for(let i=0;i<6;i++) festivalNote(festival,11+i*14,37+i%2*15,i*165);
@@ -2043,7 +2207,7 @@ async function grandFestival(pause) {
   // 第2隊：空を飛ぶ、滑走する、走る。三者の軌道は異なる。
   group=festivalArrival(festival,[['blessingBoard',20,17,26,false],['blessingSoccer',50,18,23,false],['blessingAgile',81,17,24,false]]);
   festivalSalute(festival);
-  await speak('速いプス！',pause);
+  await speak('速いプス！',pause,group[1]);
   await pause(1450,true);
   group.forEach(actor=>actor.getAnimations().forEach(a=>a.cancel()));
   pose(group[0],['none','translate(3cqw,-5cqw) rotate(-12deg)','translate(-2cqw,0) rotate(5deg)','none'],1260,{iterations:Infinity});
@@ -2055,14 +2219,14 @@ async function grandFestival(pause) {
 
   // 番外：空を飛ぶミツバチまゆマジロと、自力で歩くyasai。
   group=festivalArrival(festival,[['mayuBee',32,38,25,false],['yasai4',73,12,28,false]]);
-  await speak('はにー！',pause);
+  await speak('はにー！',pause,group[0]);
   await pause(1450,true);
   group.forEach(actor=>actor.getAnimations().forEach(a=>a.cancel()));
   // 上空はふわふわ、地上は短い足で一歩ずつ。
   pose(group[0],['none','translate(2cqw,-1.8cqw) rotate(4deg)','translate(4cqw,0) rotate(-3deg)','none'],1150,{iterations:Infinity});
   pose(group[1],['none','translate(-1.2cqw,-.65cqw) rotate(-3deg)','translate(-2.4cqw,0)','translate(-3.6cqw,-.65cqw) rotate(3deg)','translateX(-4.8cqw)'],1600,{iterations:1,easing:'ease-in-out'});
   festivalSalute(festival);
-  await speak('yasaiも来たプス。',pause);
+  await speak('yasaiも来たプス。',pause,null);
   await pause(1900,true);
   await holdCaption(pause);
   await festivalDepart(group,pause);
@@ -2070,7 +2234,7 @@ async function grandFestival(pause) {
   // 第3隊：大好物のピザ・テンホウの肉揚げラーメン。まゆマジロは演奏担当。
   group=festivalArrival(festival,[['blessingPizza',23,13,22,false],['guitar',50,13,24,false],['blessingTenhou',78,13,21,false]]);
   festivalSalute(festival);
-  await speak('人間の生み出した文化の極みプスな。',pause);
+  await speak('人間の生み出した文化の極みプスな。',pause,group[0]);
   await pause(1500,true);
   festivalDance(group);
   for(let i=0;i<8;i++) festivalNote(festival,33+(i%4)*9,35+i%2*12,i*240);
@@ -2080,7 +2244,7 @@ async function grandFestival(pause) {
 
   // 第4隊：とにかく派手なトプスたち。何の説明もなくカブトプスが中央に現れる。
   group=festivalArrival(festival,[['blessingMuscle',20,13,23,false],['blessingKabutops',50,14,27,false],['blessingSelfie',82,15,28,false]]);
-  await speak('カブトプスです。',pause);
+  await speak('カブトプスです。',pause,'fixed');
   festivalSalute(festival,true);
   await pause(1450,true);
   festivalDance(group);
@@ -2099,7 +2263,7 @@ async function grandFestival(pause) {
     return el;
   });
   const front=festivalArrival(festival,[[358,24,12,19,false],['openArms',50,10,29,false],['cheer',78,12,18,true]]);
-  await speak('みんなそろったプス！',pause);
+  await speak('みんなそろったプス！',pause,front[1]);
   festivalSalute(festival,true);
   await pause(1580,true);
   festivalDance(front);
@@ -2108,10 +2272,16 @@ async function grandFestival(pause) {
   banner.classList.add('final');
   banner.textContent='大　祝　祭';
   move(banner,[{transform:'translateX(-50%) scale(.8)'},{transform:'translateX(-50%) scale(1.12)'},{transform:'translateX(-50%) scale(1)'}],600);
+  // 原点のジュラにゃんは最背面から、最後の集合場面だけにそっと加わる。
+  const nyan=festivalActor(festival,'juranyan',40,40,24,false,3);
+  nyan.classList.add('festival-rear-nyan');
+  move(nyan,[{opacity:0},{opacity:1}],650,{fill:'both'});
+  // 奥から控えめに、ほかの仲間に合わせて小さく揺れる。
+  pose(nyan,['none','translateY(-.9cqw) rotate(-1.5deg)','none','translateY(-.5cqw) rotate(1deg)','none'],1680,{iterations:Infinity,easing:'ease-in-out'});
   // 最高潮で思わず拝むラプトル。既存の位置・アニメーションを利用する。
   swapAsset(front[0],'raptorPray');
   front[0].style.bottom='10%';
-  await speak('今年もよろしくプス！　キュイ！　はに！',pause);
+  await speak('今年もよろしくプス！　キュイ！　はに！',pause,[front[1],front[0],front[2]]);
   festivalSalute(festival,true);
   await pause(1900,true);
   festivalSalute(festival,true);
@@ -2119,11 +2289,11 @@ async function grandFestival(pause) {
   await holdCaption(pause);
 
   // 祭の規模に反して、出てくるのはいつものおみくじ一本。
-  await speak('……出たプス。',pause);
+  await speak('……出たプス。',pause,front[1]);
   await pause(1550,true);
   await holdCaption(pause);
   banner.textContent='福';
-  await speak('',pause);
+  await speak('',pause,null);
 }
 const storySources = {
   21: {title:"竹林の中で、まゆマジロは顔だけ出して埋まっていた",url:"https://seesaawiki.jp/jurassic/d/%c3%dd%ce%d3%a4%ce%c3%e6%a4%c7%a1%a2%a4%de%a4%e6%a5%de%a5%b8%a5%ed%a4%cf%b4%e9%a4%c0%a4%b1%bd%d0%a4%b7%a4%c6%cb%e4%a4%de%a4%c3%a4%c6%a4%a4%a4%bf"},
@@ -2193,8 +2363,11 @@ async function startScene(ticket) {
       hop(mayu,2,4);
       pose(topchan,['rotate(0deg)','rotate(5deg)','rotate(0deg)'],460,{iterations:3});
       await pause(1440);
-      pose(rod,['translateY(-100%) scaleY(0)','translateY(-100%) scaleY(1.1)','translateY(-100%) scaleY(.9)'],420);
-      if(route!==6) { spectacle('gold',50,24); burst(50,24); }
+      // 冤罪演出だけは、筒を振っても札が出ない状態から始める。
+      if(route!==23) {
+        pose(rod,['translateY(-100%) scaleY(0)','translateY(-100%) scaleY(1.1)','translateY(-100%) scaleY(.9)'],420);
+        if(route!==6) { spectacle('gold',50,24); burst(50,24); }
+      }
       await pause(550);
       await trouble(route,pause);
       await holdCaption(pause);
@@ -2297,7 +2470,7 @@ async function openShrine() {
   retry.hidden = true;
   $('#openingLabel').textContent = '開運準備中…';
   $('#openingMessage').textContent = 'ジュラたちが集まっています';
-  // 主役と筒を先に準備。SVGは65枚のカウントに含めない。
+  // 主役と筒を先に準備。札裏のSVGは素材枚数のカウントに含めない。
   const ids = [...new Set([...coreAssets.filter(id => id !== 'back'), ...Object.keys(assetSizes)])];
   const isReady = id => !!assetCache.get(id)?.image;
   const updateProgress = () => {
