@@ -1,4 +1,4 @@
-// 68枚の素材を相対パスで配信。札裏のSVGはこのファイル内に保持する。
+// 69枚の素材を相対パスで配信。札裏のSVGはこのファイル内に保持する。
 const images = {
   "mameRap": "./assets/jura_001_mameRap.png",
   "mameRapHappy": "./assets/jura_002_mameRapHappy.png",
@@ -68,7 +68,8 @@ const images = {
   "net": "./assets/jura_063_net.png",
   "juranyan": "./assets/jura_066_juranyan.png",
   "yakiimoCar": "./assets/yakiimo_car.webp",
-  "yakiimo": "./assets/yakiimo.webp"
+  "yakiimo": "./assets/yakiimo.webp",
+  "topsStretch": "./assets/jura_067_topsStretch.webp"
 };
 const assetSizes = {
   "mameRap": [669, 979],
@@ -138,14 +139,15 @@ const assetSizes = {
   "shot": [847, 856],
   "juranyan": [800, 800],
   "yakiimoCar": [400, 361],
-  "yakiimo": [769, 970]
+  "yakiimo": [769, 970],
+  "topsStretch": [1300, 2000]
 };
 
 // 演出ごとの必要素材。共通の4枚と札の裏面は毎回利用する。
 // 一括読み込み後も、キャッシュの確認と個別の再試行に利用する。
 const coreAssets = ['tube', 'tops', '358', 'mayu', 'back'];
 const sceneAssets = [
-  ['folded', '1058', 'cheer'], // その一
+  ['folded', 'topsStretch', 'cheer'], // その一
   ['mameRap', 'mameRapHappy', 'openArms'],
   ['folded', 'cheer', 'family'],
   ['659', 'raptorScared', 'openArms'],
@@ -799,6 +801,7 @@ const captionFaceX = {
   mameLean: .65,
   juranyan: .73,
   '1058': .80,
+  topsStretch: .65,
   sleep: .42,
   blessingBoard: .55,
   blessingSoccer: .55,
@@ -1078,9 +1081,11 @@ async function trouble(which, pause) {
     pose(topchan, ['none', 'translateX(3cqw)', 'translateX(-3cqw)', 'translateX(1cqw)'], 500, {iterations: 2});
     await pause(1040);
     topchan.remove();
-    const long = character(1058, 26, 14, 54);
-    long.style.transformOrigin = 'right center';
-    pose(long, ['scaleX(.45)', 'scaleX(1.08)', 'scaleX(1)'], 520);
+    // 足元を床に固定し、縦に伸びた専用素材へ切り替える。
+    // 顔と吹き出しが舞台上部に収まるよう、横幅を抑える。
+    const long = character('topsStretch', 27, 17.3, 30.5);
+    long.style.transformOrigin = '50% 99%';
+    pose(long, ['scaleY(.86)', 'scaleY(1.035)', 'scaleY(1)'], 520);
     pose(tube, ['rotate(-21deg) translateX(-3cqw)', 'rotate(18deg)', 'none'], 520);
     burst(38, 47);
     hop(rap, 6);
