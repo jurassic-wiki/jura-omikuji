@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>ジュラみくじ by JURASSIC THREAD STORAGE</title>
     <link rel="icon" href="./favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./style.css?v=keepsake2">
   </head>
   <body>
     <div id="world">
@@ -173,14 +173,27 @@
           <button class="primary" id="retry">もう一度振る</button>
         </div>
         <div id="keepsake">
-          <button id="saveResult" type="button">享受<small>（画像で保存）</small></button>
+          <button id="saveResult" type="button" aria-haspopup="dialog">享受<small>（画像で保存）</small></button>
           <div id="saveMessage" role="status"></div>
-          <a id="openSavedImage" target="_blank" rel="noopener" hidden>保存用の画像を開く</a>
         </div>
         <button class="plain" id="home" type="button">戻る</button>
       </section>
       <div id="resultShade" aria-hidden="true" hidden></div>
     </div>
-    <script src="./script.js"></script>
+    <!-- 享受：生成した画像を同じページ内で確認・保存する。 -->
+    <dialog id="keepsakeDialog" aria-labelledby="keepsakeHeading">
+      <header class="keepsake-header">
+        <h2 id="keepsakeHeading">享受</h2>
+        <button id="closeKeepsake" type="button" class="plain" autofocus>閉じる</button>
+      </header>
+      <div class="keepsake-scroll">
+        <img id="keepsakeImage" alt="今年の運勢、本日のジュラ運、本日のトプスのありがたいお姿">
+      </div>
+      <footer class="keepsake-footer">
+        <a id="downloadKeepsake" class="primary" target="_blank" rel="noopener" download>画像をダウンロード</a>
+        <p>保存できない場合は、画像を長押しして保存してください。</p>
+      </footer>
+    </dialog>
+    <script src="./script.js?v=keepsake2"></script>
   </body>
 </html>

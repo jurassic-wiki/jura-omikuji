@@ -2988,66 +2988,147 @@ function renderKeepsake(ticket, card, asset, createCanvas) {
   return canvas;
 }
 
-// 保存ボタンの動作。リンクは同じ結果を表示している間だけ有効にする。
+// 享受：生成と保存を分離し、同じ抽選結果の画像を再利用する。
 const saveButton = $('#saveResult');
 const saveMessage = $('#saveMessage');
-const openSavedImage = $('#openSavedImage');
+const keepsakeDialog = $('#keepsakeDialog');
+const keepsakeImage = $('#keepsakeImage');
+const keepsakeDownload = $('#downloadKeepsake');
+const keepsakeClose = $('#closeKeepsake');
 let savedImageURL = null;
 
+function closeKeepsake(restoreFocus = true) {
+  if (keepsakeDialog.open) {
+    if (typeof keepsakeDialog.close === 'function') {
+      keepsakeDialog.close();
+    } else {
+      keepsakeDialog.removeAttribute('open');
+    }
+  }
+  document.documentElement.classList.remove('keepsake-open');
+  if (restoreFocus && !$('#result').hidden) saveButton.focus({preventScroll: true});
+}
+
 function resetKeepsake() {
+  closeKeepsake(false);
+  keepsakeImage.removeAttribute('src');
+  keepsakeDownload.removeAttribute('href');
   if (savedImageURL) URL.revokeObjectURL(savedImageURL);
   savedImageURL = null;
-  openSavedImage.removeAttribute('href');
-  openSavedImage.hidden = true;
   saveMessage.textContent = '';
   saveButton.disabled = false;
 }
 
-function downloadKeepsake(url) {
-  const link = document.createElement('a');
-  link.download = 'ジュラみくじ-' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z.png';
-  link.href = url;
-  document.body.append(link);
-  try {
-    link.click();
-  } finally {
-    link.remove();
+function showKeepsake() {
+  if (keepsakeDialog.open) return;
+  if (typeof keepsakeDialog.showModal === 'function') {
+    keepsakeDialog.showModal();
+  } else {
+    // 古いブラウザでも同じページ内の画像を表示する。
+    keepsakeDialog.setAttribute('open', '');
   }
+  document.documentElement.classList.add('keepsake-open');
+  keepsakeDialog.querySelector('.keepsake-scroll').scrollTop = 0;
+  keepsakeClose.focus({preventScroll: true});
 }
+
+keepsakeClose.addEventListener('click', () => closeKeepsake());
+
+// 背景を直接クリック／タップしたときも閉じる。
+// 画像から外側へのドラッグやスクロールは、閉じる操作として扱わない。
+function isOutsideKeepsake(event) {
+  const rect = keepsakeDialog.getBoundingClientRect();
+  return event.clientX < rect.left || event.clientX > rect.right ||
+    event.clientY < rect.top || event.clientY > rect.bottom;
+}
+
+let keepsakePointerStartedOutside = false;
+document.addEventListener('pointerdown', event => {
+  if (!event.isPrimary) return;
+  keepsakePointerStartedOutside = keepsakeDialog.open &&
+    event.button === 0 && isOutsideKeepsake(event);
+}, true);
+
+document.addEventListener('pointercancel', event => {
+  if (event.isPrimary) keepsakePointerStartedOutside = false;
+}, true);
+
+document.addEventListener('click', event => {
+  const startedOutside = keepsakePointerStartedOutside;
+  keepsakePointerStartedOutside = false;
+  if (!keepsakeDialog.open || event.button !== 0 || event.detail === 0) return;
+  if (!startedOutside && 'PointerEvent' in window) return;
+  if (!isOutsideKeepsake(event)) return;
+  // 非対応ブラウザでも、背後のボタンにクリックを通さない。
+  event.preventDefault();
+  event.stopPropagation();
+  closeKeepsake();
+}, true);
+
+keepsakeDialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeKeepsake();
+});
+keepsakeDialog.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeKeepsake();
+  }
+});
+
 saveButton.addEventListener('click', async () => {
   const ticket = round;
   if (!ticket?.done || $('#result').hidden || saveButton.disabled) return;
   saveButton.disabled = true;
   saveMessage.textContent = '画像を作成しています…';
+  let canvas = null;
+  let pendingURL = null;
   try {
     if (!savedImageURL) {
       // 札が見本に差し替わった状態では、別の運勢を記録しない。
       if (!ticket.image?.naturalWidth) throw new Error('missing card');
       if (document.fonts) await document.fonts.ready;
       if (ticket !== round) return;
-      const canvas = renderKeepsake(ticket, ticket.image,
-      id => assetCache.get(String(id))?.image,
-      (w, h) => {
-        const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
-        return c;
-      });
+      canvas = renderKeepsake(ticket, ticket.image,
+        id => assetCache.get(String(id))?.image,
+        (w, h) => {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          return c;
+        });
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      canvas.width = canvas.height = 1;
       if (ticket !== round) return;
-      if (!blob) throw new Error('PNG');
-      savedImageURL = URL.createObjectURL(blob);
+      if (!blob || !blob.size) throw new Error('PNG');
+      pendingURL = URL.createObjectURL(blob);
+
+      // 実際に表示可能な画像であることを確認してから公開する。
+      const preview = new Image();
+      await new Promise((resolve, reject) => {
+        preview.onload = resolve;
+        preview.onerror = reject;
+        preview.src = pendingURL;
+      });
+      if (ticket !== round) return;
+      savedImageURL = pendingURL;
+      pendingURL = null;
+      keepsakeImage.src = savedImageURL;
+      keepsakeDownload.href = savedImageURL;
+      keepsakeDownload.download = 'ジュラみくじ-' +
+        new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z.png';
     }
-    openSavedImage.href = savedImageURL;
-    openSavedImage.hidden = false;
-    saveMessage.textContent = '保存できない場合は、画像を開いて長押ししてください。';
-    downloadKeepsake(savedImageURL);
+
+    // 自動ダウンロードは行わない。利用者が保存リンクを直接操作する。
+    saveMessage.textContent = '';
+    showKeepsake();
   } catch (error) {
     if (ticket !== round) return;
-    saveMessage.textContent = savedImageURL ? '画像を開いて保存してください。' :
-    '画像を作成できませんでした。札と素材の読み込みをご確認ください。';
+    saveMessage.textContent =
+      '画像を作成できませんでした。札と素材の読み込みをご確認ください。';
   } finally {
+    if (canvas) canvas.width = canvas.height = 1;
+    if (pendingURL) URL.revokeObjectURL(pendingURL);
     if (ticket === round) saveButton.disabled = false;
   }
 });
@@ -3112,6 +3193,11 @@ $('#loadRetry').onclick = () => startScene(round);
 $('#slip').onclick = () => $('#slip').classList.toggle('big');
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
+    if (keepsakeDialog.open) {
+      e.preventDefault();
+      closeKeepsake();
+      return;
+    }
     if ($('#slip').classList.contains('big')) $('#slip').classList.remove('big');
     else if (round?.done) $('#home').click();
     else if (round) finish(round, true);
