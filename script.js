@@ -1034,6 +1034,8 @@ function beginResultSpotlight(ticket) {
 let idleGeneration = 0;
 
 async function idle() {
+  stopIdleEvent();
+  idleSceneReady = false;
   resetKeepsake();
   const generation = ++idleGeneration;
   clearResultSpotlight();
@@ -1054,7 +1056,399 @@ async function idle() {
     [topchan, rap, mayu].forEach((el, i) => pose(el, ['none', 'translateY(-.52cqw) rotate(' + (i ? 2 : -1.5) + 'deg)', 'none'], 2350 - i * 350, {iterations: Infinity}));
     pose(tube, ['rotate(-2deg)', 'rotate(2deg)', 'rotate(-2deg)'], 3100, {iterations: Infinity});
   }
+  idleSceneReady = true;
+  scheduleIdleEvent();
 }
+
+
+// 放置演出：抽選とは独立したタイマー・描画レイヤー・キャンセル処理。
+const IDLE_DELAY_MS = 60000;
+const IDLE_CUE_MS = 30000;
+const idleEventNames = [
+  '待ちくたびれたトプス',
+  '勝手に営業を始めるジュラにゃん',
+  'yasaiの大移動',
+  '御籤筒の正体',
+  'まめたちの侵略',
+  'カブトプス',
+  'トプスによる催促'
+];
+
+let idleEventTimer = null;
+let idleEventRun = null;
+let idleSceneReady = false;
+let lastIdleEvent = -1;
+
+function canPlayIdleEvent() {
+  return openingReady && idleSceneReady && !round && !stage.hidden &&
+    !document.hidden && !reduced.matches;
+}
+
+// 中断した演出の非同期処理が、次の演出や抽選に触れないようにする。
+function stopIdleEvent() {
+  clearTimeout(idleEventTimer);
+  idleEventTimer = null;
+  const run = idleEventRun;
+  if (!run) return;
+  idleEventRun = null;
+  run.controller.abort();
+  run.layer.getAnimations({subtree: true}).forEach(animation => animation.cancel());
+  run.extraAnimations.forEach(animation => animation.cancel());
+  run.layer.remove();
+  run.hiddenActors.forEach(([el, value]) => {
+    el.style.visibility = value;
+  });
+  say('');
+}
+
+function scheduleIdleEvent() {
+  clearTimeout(idleEventTimer);
+  idleEventTimer = null;
+  if (!canPlayIdleEvent() || idleEventRun) return;
+  idleEventTimer = setTimeout(() => {
+    idleEventTimer = null;
+    if (!canPlayIdleEvent()) return;
+    const candidates = idleEventNames.map((_, i) => i).filter(i => i !== lastIdleEvent);
+    startIdleEvent(choose(candidates));
+  }, IDLE_DELAY_MS);
+}
+
+function idleEventPause(run, ms) {
+  return new Promise((resolve, reject) => {
+    const signal = run.controller.signal;
+    if (signal.aborted) {
+      reject(cancelled);
+      return;
+    }
+    const abort = () => {
+      clearTimeout(timer);
+      reject(cancelled);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', abort, {once: true});
+  });
+}
+
+function idleHide(run, ...elements) {
+  elements.forEach(el => {
+    if (!el || run.hiddenActors.some(([saved]) => saved === el)) return;
+    run.hiddenActors.push([el, el.style.visibility]);
+    el.style.visibility = 'hidden';
+  });
+}
+
+function idleActor(run, id, x, y, width, mirror = false, z = 3) {
+  const el = character(id, x, y, width, mirror, z);
+  run.layer.append(el);
+  return el;
+}
+
+function idleWalk(el, from, to, duration, {bounce = true, direction = 0} = {}) {
+  // 親要素の移動と、素材の足取りは別々に管理する。
+  const motion = pose(el, [
+    `translateX(${from}cqw)`,
+    `translateX(${to}cqw)`
+  ], duration, {easing: 'linear'});
+  if (direction) el.firstChild.style.transform = direction < 0 ? 'scaleX(-1)' : 'none';
+  if (bounce) {
+    const steps = Math.max(1, Math.round(duration / 350));
+    move(el.firstChild, [
+      {translate: '0 0'},
+      {translate: '0 -.55cqw'},
+      {translate: '0 0'}
+    ], duration / steps, {iterations: steps, fill: 'none', easing: 'ease-in-out'});
+  }
+  return motion;
+}
+
+function idleFade(el, from, to, duration = 380) {
+  return move(el, [{opacity: from}, {opacity: to}], duration);
+}
+
+// 退場したキャラのアニメーションは、その場で解放する。
+function idleRemove(el) {
+  el.getAnimations({subtree: true}).forEach(animation => animation.cancel());
+  el.remove();
+}
+
+async function idleSay(run, text, speaker, duration = 3200) {
+  say(text, speaker);
+  await idleEventPause(run, Math.max(duration, readingTime(text)));
+  say('');
+}
+
+async function playIdleEvent(run, which, cueMs) {
+  const pause = ms => idleEventPause(run, ms);
+
+  if (which === 0) {
+    // 三匹は元の立ち位置から動き出す。最後は既存の三匹の寝姿へ。
+    idleHide(run, topchan, rap, mayu);
+    const top = idleActor(run, 'tops', 25.615, 18, 24.5);
+    const r = idleActor(run, 358, 75, 13.8, 21.5, true);
+    const m = idleActor(run, 'mayu', 60, 12.8, 14, true, 4);
+    await pause(450);
+    await idleSay(run, 'まだ引かないプス？', top, 3100);
+    await pause(1250);
+    await idleSay(run, '……。', top, 1700);
+    pose(top, ['none', 'rotate(-4deg) scaleY(.92)', 'rotate(-7deg) scaleY(.83)'], 400);
+    await pause(400);
+    idleFade(top, 1, 0, 280);
+    const resting = idleActor(run, 'blessing1037', 28, 15, 31);
+    idleFade(resting, 0, 1, 350);
+    await pause(420);
+    idleRemove(top);
+    await pause(850);
+    idleWalk(r, 0, -30, 1700);
+    idleWalk(m, 0, -20, 1450);
+    await pause(1800);
+    [resting, r, m].forEach(el => idleFade(el, 1, 0, 440));
+    const family = idleActor(run, 'sleep', 36, 5, 58, false, 6);
+    idleFade(family, 0, 1, 480);
+    await pause(500);
+    [resting, r, m].forEach(idleRemove);
+    // 寝息は小さく、台詞ではなく眠っている気配として見せる。
+    const snore = document.createElement('span');
+    snore.className = 'snore';
+    snore.textContent = 'Z z z…';
+    snore.style.cssText = 'left:24%;top:18%;font-size:3.3cqw;pointer-events:none';
+    run.layer.append(snore);
+    move(snore, [
+      {opacity: 0, transform: 'translate(0, 1cqw)'},
+      {opacity: .9, offset: .35},
+      {opacity: 0, transform: 'translate(3cqw, -3cqw)'}
+    ], 2100, {iterations: 3, fill: 'none'});
+    await pause(6500);
+    idleFade(family, 1, 0, 500);
+    await pause(520);
+    return;
+  }
+
+  if (which === 1) {
+    // ジュラにゃんは左向きの車で登場。商売を始め、売れずに帰る。
+    idleHide(run, topchan, rap, mayu);
+    const car = idleActor(run, 'yakiimoCar', 72, 13, 40, false, 3);
+    idleWalk(car, 57, 0, 2100, {bounce: false});
+    await pause(2300);
+    const nyan = idleActor(run, 'juranyan', 28, 12, 37, false, 5);
+    idleWalk(nyan, -53, 0, 1500);
+    await pause(1650);
+    await idleSay(run, 'ここなら商売できそうまし！', nyan, 3400);
+    const potatoes = idleActor(run, 'yakiimo', 44, 9, 10, false, 6);
+    move(potatoes, [
+      {opacity: 0, transform: 'scale(.85) translateY(1cqw)'},
+      {opacity: 1, transform: 'none'}
+    ], 430);
+    await pause(500);
+    await idleSay(run, 'いしや〜きいも〜まし〜！', nyan, 3500);
+    await pause(2500);
+    await idleSay(run, '……。', nyan, 1700);
+    idleFade(potatoes, 1, 0, 450);
+    await pause(500);
+    idleRemove(potatoes);
+    // 看板の文字を反転させないよう、車は左向きのまま退場する。
+    idleWalk(nyan, 0, -53, 1650, {direction: -1});
+    await pause(400);
+    idleWalk(car, 0, -115, 2700, {bounce: false});
+    await pause(2750);
+    return;
+  }
+
+  if (which === 2) {
+    // 一玉、もう一玉、そして群れ。説明のない横断を見せる。
+    const cross = (width, y, duration, depth = 5) => {
+      const vegetable = idleActor(run, 'yasai4', 109, y, width, true, depth);
+      const motion = idleWalk(vegetable, 0, -125, duration);
+      motion.onfinish = () => idleRemove(vegetable);
+    };
+    cross(10, 5, 5100);
+    await pause(2700);
+    cross(11.5, 7, 5300);
+    await pause(2700);
+    const flock = [
+      [9, 10, 5200, 4], [12, 4, 5550, 6],
+      [10, 12, 5050, 4], [13, 3, 5400, 7],
+      [8, 13, 4850, 3], [11, 6, 5300, 5],
+      [10, 9, 5100, 4], [12, 4, 5500, 6],
+      [9, 11, 5150, 4], [11, 5, 5350, 5]
+    ];
+    for (const args of flock) {
+      cross(...args);
+      await pause(540);
+    }
+    await pause(5600);
+    return;
+  }
+
+  if (which === 3) {
+    // 筒の陰から、顔だけをのぞかせる。元のトプスと重複させない。
+    idleHide(run, topchan);
+    run.layer.style.zIndex = '1';
+    const top = idleActor(run, 'tops', 25.615, 18, 24.5);
+    pose(top, [
+      'none', 'translateX(13cqw) scale(.8)', 'translateX(24.385cqw) scale(.59)'
+    ], 1300);
+    await pause(1450);
+    run.extraAnimations.push(pose(tube, [
+      'rotate(-2deg)', 'rotate(3deg)', 'rotate(-3deg)', 'rotate(-2deg)'
+    ], 520, {iterations: 2, fill: 'none'}));
+    await pause(1100);
+    pose(top, ['translateX(24.385cqw) scale(.59)', 'translateX(10cqw) rotate(-5deg) scale(.8)'], 800);
+    await pause(850);
+    await idleSay(run, '……。', top, 3300);
+    pose(top, ['translateX(10cqw) rotate(-5deg) scale(.8)', 'translateX(24.385cqw) scale(.59)'], 750);
+    await pause(1700);
+    // 元の位置へそっと戻るまでを一つの演出とする。
+    pose(top, [
+      'translateX(24.385cqw) scale(.59)', 'translateX(13cqw) scale(.8)', 'none'
+    ], 1300);
+    await pause(1350);
+    return;
+  }
+
+  if (which === 4) {
+    // 前列から後列へ増殖。異なるポーズと足元の高さで奥行きをつくる。
+    const first = idleActor(run, 'mameLean', 13, 5, 14, false, 6);
+    idleWalk(first, -32, 0, 1000);
+    await pause(1400);
+    const second = idleActor(run, 'mameRapHappy', 87, 6, 10, true, 6);
+    idleWalk(second, 33, 0, 1000);
+    await pause(1500);
+    const crowd = [first, second];
+    const positions = [
+      [25, 5], [73, 5], [39, 4], [60, 4], [51, 6],
+      [15, 23], [84, 22], [30, 24], [69, 24],
+      [45, 22], [57, 25], [8, 38], [93, 37],
+      [23, 37], [78, 39], [49, 39]
+    ];
+    for (let i = 0; i < positions.length; i++) {
+      const [x, y] = positions[i];
+      const id = ['mameRapHappy', 'mameLean', 'mame'][i % 3];
+      const width = (id === 'mameLean' ? 13 : 9) * (y >= 22 ? .83 : 1);
+      const el = idleActor(run, id, x, y, width, i % 2 === 0, y >= 22 ? 5 : 7);
+      crowd.push(el);
+      pose(el, [
+        'translateY(2cqw) scale(.3)', 'translateY(-1cqw) scale(1.06)', 'none'
+      ], 440);
+      move(el.firstChild, [
+        {translate: '0 0'}, {translate: '0 -.45cqw'}, {translate: '0 0'}
+      ], 850 + i % 4 * 130, {iterations: Infinity});
+      await pause(i < 5 ? 420 : 190);
+    }
+    await pause(4200);
+    // 増殖後は一斉消滅させず、左右へ走り去る。
+    for (const el of crowd) {
+      const left = parseFloat(el.style.left);
+      idleWalk(el, 0, left < 45 ? -115 : 115, 1450 + Math.abs(left - 45) * 9);
+      await pause(65);
+    }
+    await pause(2050);
+    return;
+  }
+
+  if (which === 5) {
+    // カブトプスです。それだけです。登場と退場に少し間を取る。
+    // 横幅ではなく高さを基準に、初期画面のトプスと同じくらいの大きさにする。
+    const kabutops = idleActor(run, 'blessingKabutops', 50, 7, 40.3, false, 6);
+    idleWalk(kabutops, -75, 0, 2400);
+    await pause(2900);
+    await idleSay(run, 'カブトプスです。', 'fixed', 3300);
+    await pause(1000);
+    idleWalk(kabutops, 0, 76, 2400);
+    await pause(2450);
+    return;
+  }
+
+  if (which === 6) {
+    // 最初の台詞は1分経過直後。その後は30秒ごとの独立した時刻で進む。
+    // 初期画面にいたトプスを引き継ぎ、最後は本当に舞台の外へ。
+    idleHide(run, topchan);
+    const x = 25.615, baseWidth = 24.5;
+    const top = idleActor(run, 'tops', x, 18, baseWidth);
+    const cues = [
+      ['まだプス？', 'tops'],
+      ['おみくじ引かないプス？', 'folded'],
+      ['……。', 'tops'],
+      ['', 'blessingPizza'],
+      ['トプはもう帰るプス。', 'tops'],
+      ['……。', 'tops']
+    ];
+    const started = performance.now();
+    for (let i = 0; i < cues.length; i++) {
+      const [words, id] = cues[i];
+      if (top.firstChild.dataset.asset !== id) {
+        const [w, h] = assetSizes[id];
+        const width = baseWidth * (w / h) / (assetSizes.tops[0] / assetSizes.tops[1]);
+        top.style.width = width + '%';
+        top.style.left = (x - width / 2) + '%';
+        swapAsset(top, id);
+        pose(top, ['scaleY(.985)', 'none'], 220, {fill: 'none'});
+      }
+      if (words) {
+        await idleSay(run, words, top, Math.min(3300, cueMs));
+      }
+      await pause(Math.max(0, started + (i + 1) * cueMs - performance.now()));
+    }
+    // 4分経過で退場。しばらく空席のままにして、無言で初期位置へ戻る。
+    idleWalk(top, 0, -55, 1750);
+    await pause(1800);
+    await pause(cueMs < 10000 ? 2300 : 5500);
+    idleWalk(top, -55, 0, 1850);
+    await pause(1900);
+  }
+}
+
+async function startIdleEvent(which, cueMs = IDLE_CUE_MS) {
+  if (!canPlayIdleEvent() || idleEventRun || !idleEventNames[which]) return;
+  clearTimeout(idleEventTimer);
+  idleEventTimer = null;
+  lastIdleEvent = which;
+  const layer = document.createElement('div');
+  layer.className = 'idle-event-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:6';
+  actors.append(layer);
+  const run = {
+    layer,
+    controller: new AbortController(),
+    hiddenActors: [],
+    extraAnimations: []
+  };
+  idleEventRun = run;
+  try {
+    await playIdleEvent(run, which, cueMs);
+  } catch (error) {
+    if (error !== cancelled) console.error(error);
+  } finally {
+    if (idleEventRun === run) {
+      stopIdleEvent();
+      scheduleIdleEvent();
+    }
+  }
+}
+
+// 通常操作で待機時間をリセット。実行中は抽選開始まで鑑賞できる。
+function resetIdleEventClock() {
+  if (!idleEventRun) scheduleIdleEvent();
+}
+
+['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(type => {
+  document.addEventListener(type, resetIdleEventClock, {passive: true});
+});
+
+document.addEventListener('visibilitychange', () => {
+  stopIdleEvent();
+  if (!document.hidden) scheduleIdleEvent();
+});
+
+window.addEventListener('pagehide', stopIdleEvent);
+window.addEventListener('pageshow', scheduleIdleEvent);
+reduced.addEventListener('change', () => {
+  stopIdleEvent();
+  scheduleIdleEvent();
+});
 
 function handOut(x, angle, delay = 0) {
   const paper = character('back', x, 16, 5.4, false, 6);
@@ -2244,6 +2638,8 @@ async function prepareResult(ticket) {
 
 async function draw() {
   if (!openingReady || (round && !stage.hidden)) return;
+  stopIdleEvent();
+  idleSceneReady = false;
   resetKeepsake();
   clearResultSpotlight();
   const n = previewMode ? Number($('#route').value) : -1;
@@ -2772,6 +3168,7 @@ async function openShrine() {
   $('#opening').hidden = true;
   $('#play').disabled = $('#hit').disabled = false;
   controls(false);
+  scheduleIdleEvent();
 }
 $('#openingRetry').onclick = openShrine;
 openShrine();
