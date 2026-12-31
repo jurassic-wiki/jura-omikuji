@@ -2728,7 +2728,7 @@ async function openShrine() {
   const retry = $('#openingRetry');
   retry.hidden = true;
   $('#openingLabel').textContent = '開運準備中…';
-  $('#openingMessage').textContent = 'ジュラたちが集まっています';
+  $('#openingMessage').textContent = 'sozaiたちが集まっています…';
   // 主役と筒を先に準備。札裏のSVGは素材枚数のカウントに含めない。
   const ids = [...new Set([...coreAssets.filter(id => id !== 'back'), ...Object.keys(assetSizes)])];
   const isReady = id => !!assetCache.get(id)?.image;
